@@ -30,8 +30,10 @@
 
 - `STEP-PLAT-008` 可视化管理后台独立通过。五态台账、逐件审核和直传审计已接通，企业台账按登录身份限定本企业，检索和预览继续使用已入库状态守卫。真实 PostgreSQL 18.7 的四角色 ASGI 回归通过。见 [审核归档](../../CRDocs/archive/2026-11-28_STEP-PLAT-008_可视化管理后台/INDEX.md)。
 
+- `STEP-PLAT-009` 公开注册防刷与管理员初始化已独立审核通过。注册持久开关默认关闭，验证码与 IP 限流采用单进程边界，注册后五次对比与邀请码升级、CLI 幂等提权和旧凭证撤销均已复测。见 [审核归档](../../CRDocs/archive/2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md)。
+
 ## 待推进与待验证
-- 当前实施 STEP-PLAT-009（公开注册开关、本地 SVG 验证码、`init-admin` CLI），独立审核后进入 STEP-PLAT-010（客户端 SDK、仿真部署与 Chrome/Edge 冒烟）。
+- STEP-PLAT-010 当前推进 Python 与 curl/PowerShell、仿真部署、查询文件清理及 Chrome/Edge 冒烟。
 - 表单上传代理限流和 Starlette 升级兼容由 `PLAT-006-P2-1` 跟踪。目标环境 PostgreSQL、HTTPS/可信代理、多进程限流、原件保留和孤立文件处置见 [延期项](../../CRDocs/DEFERRED.md)。
 - 客户 20–50 件真实 `.stp` 的协议/PMI/材料/闭合性分布，以及单件 OCCT 与单次 `igl` ICP 实测耗时（不可由本地闭环替代）；
 - 唯一首期部署目标（Linux Docker / Windows Server）、单方缺失默认策略、审核角色粒度、注册防刷门槛、规则作用域、预登记正例集（20–30 组）及找回率/P95 门槛。
