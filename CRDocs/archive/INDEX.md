@@ -13,3 +13,4 @@
 | 2026-11-28 | STEP-PLAT-007 | [React 三维对比工作台](2026-11-28_STEP-PLAT-007_React三维对比工作台/INDEX.md) | `APPROVED`（第 1 轮） | 任务 GLB、版本快照、同步视口、叠加门禁、选中回写、Windows 回归 |
 | 2026-11-28 | STEP-PLAT-008 | [可视化管理后台](2026-11-28_STEP-PLAT-008_可视化管理后台/INDEX.md) | `APPROVED`（第 1 轮） | 五态台账、批量审核、D1–D7、企业、邀请码、直传审计、四角色权限矩阵 |
 | 2026-11-28 | STEP-PLAT-009 | [公开注册防刷与管理员初始化](2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md) | `APPROVED`（第 1 轮） | 注册开关、SVG 验证码、五次试用、邀请码升级、init-admin |
+| 2026-11-28 | STEP-PLAT-010 | [客户端 SDK 与本地仿真部署](2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md) | `APPROVED`（第 1 轮） | Python、PowerShell、200/202、Nginx、保留期清理、Chrome/Edge、PLAT-010-P2-1 |

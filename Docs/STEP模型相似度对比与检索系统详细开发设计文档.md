@@ -1,10 +1,13 @@
 # STEP 模型相似度对比与检索系统 · 详细开发设计文档
 
 **文档版本**：v1.1（工程开发基线，已合入 `STEP-SIM-005` 采纳修正）  
-**编制日期**：2026-11-27  
+**编制日期**：2026-11-27 · **实施记录更新**：2026-11-28
+
 **依据决定**：`STEP-SIM-004` + `STEP-SIM-005`（均已 ADOPTED，见 [PlanDocs/DECISIONS.md](../PlanDocs/DECISIONS.md)）  
 **配套材料**：[相似度评判逻辑与标准说明](STEP模型相似度评判逻辑与判断标准说明.md) · [系统开发报价单（¥266,340 / 92人天）](STEP模型相似度对比与检索系统开发报价单.xlsx) · [详细开发计划](STEP模型相似度对比与检索系统详细开发计划.md)  
 **收口实现补充**：鉴权短时内存缓存须使用有界 LRU/TTL 容器（如 `maxsize=10000`）；`feature_version` 后台重提取切换 `active_feature_version` 前须执行一次窗口期内新入库模型的增量查漏补齐。
+
+**实施状态** 本地全链路通过独立审核。客户真实 STEP、目标 HTTPS 与多进程并发、现场 WebGL 与存储策略按阶段 1 和第 7 节继续验证。[STEP-PLAT-010 归档](../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md) · [平台操作帮助](STEP平台操作帮助.md)
 
 > **工程定位与安全边界**：本系统用于多企业环境下的 STEP（`.stp`/`.step`）三维零件相似度量化计算、候选检索排序、图形化差异对比及客户端接口服务。相似度分数仅作检索、排序与差异辅助检查，**不单独等同于工程直接替代放行结论**；Web 工作台须固定展示该工程边界提示。
 
@@ -85,46 +88,48 @@ flowchart TB
 
 | 分层 | 推荐选型 | 选型依据 |
 | --- | --- | --- |
-| 后端框架 | Python 3.11+ / FastAPI / Uvicorn + Pydantic v2 | 与 `Demo/` 现有 OCCT Python 绑定（`cadquery-ocp-novtk`，导入名 `OCP`）无缝衔接，自动生成 OpenAPI 接口文档，适合同步/异步任务编排 |
+| 后端框架 | Python 3.13（本机验证版本）/ FastAPI / Uvicorn + Pydantic v2 | 与 `Demo/` 现有 OCCT Python 绑定（`cadquery-ocp-novtk`，导入名 `OCP`）无缝衔接，自动生成 OpenAPI 接口文档，适合同步/异步任务编排 |
 | 几何与对齐内核 | `cadquery-ocp-novtk`（`Demo/.venv` 实装 8.0.1.1.0，导入名 `OCP`；注意不是 `pythonocc-core`）+ `numpy` + `scipy`（`Rotation`）+ `libigl`（导入名 `igl`，注意不是 `trimesh`） | 仓库 `Demo/src/geometry.py` 与 `alignment.py` 已验证：`OCP` 负责 STEP/XDE/曲面与网格离散，`numpy+scipy+libigl` 负责 24 初值 ICP 与 `igl.AABB` 双向距离采样 |
 | 数据库与 ORM | PostgreSQL 15+（仅非并发基础单测兼容 SQLite）+ SQLAlchemy 2.0 + Alembic | 支持行级锁（`SELECT ... FOR UPDATE` / `SKIP LOCKED`）与 `JSONB`。SQLite 不支持 `FOR UPDATE`、`SKIP LOCKED`、`GREATEST` 等语法，**任务队列、配额并发与行锁测试必须在 PostgreSQL 上执行** |
 | 任务队列与两层进程隔离 | PostgreSQL 任务表（`FOR UPDATE SKIP LOCKED`）+ 常驻受控 OCCT 解析子进程池 + 对比任务 Worker 进程池（首期不引入 Redis / Celery） | 单人开发零额外中间件运维；OCCT 解析子进程隔离 C++ 崩溃与内存泄漏，对比 Worker 进程内复用 `igl.AABB` 树完成至多 $K$ 次 ICP，受 `compare_job_timeout` 硬超时管控 |
 | 密码与鉴权 | `argon2-cffi` + JWT（短期 Access Token）+ 带 `HMAC-SHA256(pepper, uid:auth_version:pwd)` 短时成功缓存与 IP/账号双限流的基础鉴权兼容 | 满足客户“用户名和密码调用”，防止高频 Basic Auth 触发 Argon2id CPU DoS，且状态变更递增 `auth_version` 即时失效 |
-| 前端与三维视图 | Vite + Vue 3 / React + TypeScript + Three.js（本地随包打包，无外网依赖；Vue 3 与 React **尚未选定**，阶段 1 二选一冻结） | 兼容企业内网断网环境，复用 `GLTFLoader` 双视口联动与双色叠加 |
+| 前端与三维视图 | Vite + React（JSX）+ Three.js（本地随包打包） | 兼容企业内网断网环境，复用 `GLTFLoader` 双视口联动与双色叠加 |
+| 本地仿真 | Windows + PowerShell 7 + Nginx + PostgreSQL | Nginx 托管前端生产构建并代理同源 API，FastAPI 运行常驻队列 |
 | 部署目标 | Linux Docker 或 Windows Server 服务化（**尚未选定**，按客户服务器清单在阶段 1 二选一作为首期目标） | 两者的子进程内存限制实现不同（Linux `RLIMIT_AS`/cgroup，Windows Job Object），同时支持需两套实现 |
 
-### 2.3 建议工程目录结构（与 `Demo/` 物理隔离）
+### 2.3 当前工程目录（与 Demo 物理隔离）
 
-正式平台代码置于仓库根目录新建的 `Platform/` 下，保持 `Demo/` 原封不动：
+平台代码位于仓库根目录的 `Platform/`，`Demo/` 保存冻结的旧版演示。目录入口如下。
 
 ```text
-StepModelCompare/
-├── Demo/                      # 冻结保留：STEP-SIM-003 本地 Studio Demo
-├── Docs/                      # 方案、标准说明、报价单、本开发设计文档
-├── PlanDocs/                  # 决策与审核归档
-└── Platform/                  # 新增：STEP-SIM-004 正式多企业平台工程
-    ├── backend/
-    │   ├── app/
-    │   │   ├── main.py                # FastAPI 入口、中间件（脱敏日志/限流/异常统一）
-    │   │   ├── config.py              # 环境变量与阶段 1 冻结参数配置
-    │   │   ├── db/                    # SQLAlchemy 模型、Alembic 迁移、企业隔离 Repository
-    │   │   ├── auth/                  # 密码哈希、Token、邀请码、5 次并发预占与超时回收
-    │   │   ├── models_mgmt/           # 服务端上传、五态状态机、MD5 幂等去重、审核台
-    │   │   ├── rules/                 # D1-D7 规则配置、模板管理、单/双方缺失与防除零打分器
-    │   │   ├── compare/               # 有效权重上界剪枝、K 截断诊断、任务编排与结果归档
-    │   │   ├── client_api/            # 客户端批量上传 API 与单件对比检查 API
-    │   │   └── geometry_engine/       # OCCT Worker 隔离执行器与特征提取/对齐内核
-    │   │       ├── worker_runner.py   # 独立子进程封装（超时/内存/面片熔断）
-    │   │       ├── step_reader.py     # STEPCAFControl_Reader 毫米统一 + XDE + 闭合校验
-    │   │       ├── features_d1_d4.py  # D1 基本信息、D2 体积、D3 PMI、D4 曲面与合并面数
-    │   │       ├── features_d6_d7.py  # D6 主轴 OBB、D7 孔系拓扑（孔数/孔径/孔心距）
-    │   │       ├── alignment_d5.py    # 24 初值右手系 + Trimmed ICP + AABB 双向距离 + 歧义门禁
-    │   │       └── glb_exporter.py    # 网格离散与 GLB 生成 + C_new * T * C_old^-1
-    │   └── tests/                     # 单元/集成/并发压测/四类难例回归测试
-    ├── frontend/                      # Web 对比工作台、模型审核台、规则配置与企业管理后台
-    ├── client_sdk/                    # 客户端调用示例脚本（Python / curl / C# 示例）
-    └── deploy/                        # Dockerfile / docker-compose / Nginx / Windows 服务脚本
+Platform/
+├── backend/
+│   ├── alembic/                # 数据库迁移
+│   ├── app/
+│   │   ├── main.py             # FastAPI、健康检查与应用生命周期
+│   │   ├── api.py              # 登录、企业与管理接口
+│   │   ├── registration_api.py # 注册状态、验证码、注册开关与试用注册
+│   │   ├── workflow_api.py     # 上传、入库审核、Web 与客户端对比
+│   │   ├── cli.py              # 系统管理员初始化
+│   │   ├── queue_runtime.py    # 常驻入库、对比及超时回收
+│   │   ├── auth/               # 账号、限流、令牌和本地验证码
+│   │   ├── db/                 # SQLAlchemy 模型、队列领取与查询文件锁
+│   │   ├── repository/         # 台账、隔离、配额、规则及对比结果事务
+│   │   ├── compare/           # 动态权重、上界剪枝、任务编排
+│   │   └── geometry_engine/   # OCCT 两层隔离、特征、对齐和 GLB
+│   ├── scripts/                # STEP 样本盘点
+│   └── tests/                  # 单元、PostgreSQL 集成及工作流回归
+├── frontend/                   # React 工作台、企业台账和管理后台
+├── client_sdk/                 # Python / PowerShell 调用示例
+└── deploy/                     # Windows 本地 Nginx 仿真与查询文件清理
 ```
+
+### 2.4 本地仿真与查询文件生命周期
+
+- Windows 启动脚本构建前端、验证 Nginx 配置、迁移 PostgreSQL，并启动单进程 FastAPI 及常驻队列。默认使用回环 HTTP，Nginx 只将自身看到的连接地址与协议传给后端，Uvicorn 在仿真配置中只信任回环代理。
+- Nginx 通过同一源提供前端与 API。带 Authorization 和无头 multipart 走不同的请求体上限。无头表单有额外 IP 限流、并发限制和读取间隔超时。HTTPS 证书挂载参数在部署说明中提供，现场校验证书、外层代理和跨进程行为。
+- 查询件独立于模型库，以受控存储键关联 `compare_jobs.query_storage_path`。上传封存到入队提交期间持 PostgreSQL 事务级共享锁。保留期清理按批尝试独占锁，重新读取任务和模型引用，跳过在途、仍在保留期、链接及文件身份变化的条目。默认干跑，显式开启删除后仍保留任务与结果记录。[本地部署与清理说明](../Platform/deploy/README.md)
+
 
 ---
 
@@ -299,11 +304,12 @@ def rank_candidates(query_feat, approved_models, rule, top_n=5):
 | `enterprises` | `id`, `name`, `code`, `storage_quota_mb`, `status`, `created_at` | `UNIQUE(code)` |
 | `invite_codes` | `id`, `enterprise_id`, `code`, `max_uses`, `used_count`, `expires_at`, `is_active`, `created_by` | `UNIQUE(code)`，校验有效期与剩余次数 |
 | `users` | `id`, `username`, `password_hash`, `auth_version` (默认 1), `role` (`SYS_ADMIN`/`ENT_ADMIN`/`ENT_USER`/`TRIAL_USER`), `enterprise_id` (可空), `is_trial`, `used_count` (默认 0), `in_flight_count` (默认 0), `failed_login_count`, `locked_until`, `is_active`, `created_at` | `UNIQUE(username)`；改密/禁用/锁定/改权时原子执行 `auth_version += 1` 使鉴权短缓存立即失效 |
+| `registration_settings` | `id`, `public_registration_enabled` | 单例开关，默认关闭，管理员变更与审计同事务 |
 | `trial_reservations` | `id`, `user_id`, `job_id`, `status` (`RESERVED`/`COMMITTED`/`RELEASED`/`EXPIRED`), `created_at`, `updated_at`, `expires_at` | 状态变更强制带 `WHERE status='RESERVED'` CAS 条件；`COMMITTED` 失败时拦截迟到比对结果 |
 | `models` | `id`, `enterprise_id` (`NULL` 或专用 ID 表示公共演示库), `is_public_demo`, `md5`, `model_name`, `original_filename`, `file_size_bytes`, `storage_path`, `status` (`PENDING`/`INDEXING`/`APPROVED`/`PARSE_FAILED`/`REJECTED`), `uploader_id`, `uploaded_at`, `reviewer_id`, `reviewed_at`, `approved_at`, `reject_or_error_reason`, `selected_count` (默认 0) | 索引 `(enterprise_id, status)`、`(enterprise_id, md5)`；记录客户要求全部 6 项台账字段 |
 | `model_features` | `id`, `model_id` (FK), `feature_version`, `feature_payload` (JSONB), `sample_points_path`, `glb_path`, `status` (`READY`/`FAILED`), `extracted_at` | `UNIQUE(model_id, feature_version)`；按版本隔离存储，配合系统 `active_feature_version` 原子切换，杜绝升级期新旧特征混算 |
 | `similarity_rules` | `id`, `scope` (`GLOBAL`/`ENTERPRISE`), `enterprise_id` (可空), `name`, `version`, `is_active`, `active_feature_version` (默认 `"1.0.0"`), `weights_json` (`D1..D7`), `thresholds_json`, `missing_policy_json` (区分 `both_missing` 与 `one_side_missing`), `max_refine_k`, `updated_by`, `updated_at` | 同一生效域仅 1 条 `is_active=true` |
-| `compare_jobs` | `id`, `user_id`, `enterprise_id`, `source` (`WEB`/`CLIENT_API`), `query_filename`, `query_md5`, `rule_version_snapshot` (JSONB), `status` (`QUEUED`/`RUNNING`/`DONE`/`FAILED`), `termination` (`exact_pruned`/`truncated_by_k`/`exact_no_d5`), `max_untested_upper`, `error_code`, `created_at`, `finished_at` | 独立归档查询，不混入 `models` 库 |
+| `compare_jobs` | `id`, `user_id`, `enterprise_id`, `source` (`WEB`/`CLIENT_API`), `query_filename`, `query_md5`, `query_storage_path`, `rule_version_snapshot` (JSONB), `status` (`QUEUED`/`RUNNING`/`DONE`/`FAILED`), `termination` (`exact_pruned`/`truncated_by_k`/`exact_no_d5`), `max_untested_upper`, `error_code`, `created_at`, `finished_at` | 独立归档查询，不混入 `models` 库 |
 | `compare_results` | `id`, `job_id`, `model_id`, `rank`, `similarity_score`, `needs_review`, `review_reason`, `breakdown_json` (各维度实测误差、子分、有效权重、缺失标记), `align_matrix_json`, `is_selected` | 关联 `compare_jobs` 与 `models` |
 | `audit_logs` | `id`, `actor_id`, `action`, `target_type`, `target_id`, `detail_json` (已脱敏), `ip_address`, `created_at` | 记录审核入库、驳回、规则修改、配额变更与异常登录 |
 
@@ -358,7 +364,7 @@ stateDiagram-v2
    - 后台定时扫描 `status = 'RESERVED' AND expires_at < NOW()`，在短事务内带 `WHERE id = :rid AND status = 'RESERVED'` 更新为 `EXPIRED`，仅在 `rowcount == 1` 时扣减 `in_flight_count`；
    - **硬性公式约束**：设队列最大等待上限为 `queue_wait_timeout`，单次对比任务总硬超时（含查询件 OCCT 解析 + 至多 $K$ 次 `igl` ICP 精排）为 `compare_job_timeout`，则必须满足：
      $$\text{reaper\_ttl} > \text{queue\_wait\_timeout} + \text{compare\_job\_timeout} + 30\text{s 缓冲}$$
-     （例如排队上限 `60s` + 任务总硬超时 `120s` + 缓冲 `30s` → `reaper_ttl >= 210s`）。
+     （例如排队上限 `60s` + 任务总硬超时 `120s` + 缓冲 `30s` → 整秒配置至少 `211s`）。
 
 ---
 
@@ -366,7 +372,7 @@ stateDiagram-v2
 
 ### 5.1 通用安全约束与 HMAC 鉴权短缓存
 
-- **传输加密与凭证禁入 URL**：全站强制 HTTPS；中间件拦截 URL Query 中包含 `password`/`pwd`/`token` 等敏感参数的请求并返回 `400 CREDENTIALS_IN_URL_FORBIDDEN`；
+- **传输加密与凭证禁入 URL**：客户部署全站强制 HTTPS，本机仿真使用回环 HTTP 或经信任的测试 TLS。中间件拦截 URL Query 中包含 `password`/`pwd`/`token` 等敏感参数的请求并返回 `400 CREDENTIALS_IN_URL_FORBIDDEN`；
 - **Basic Auth / 表单密码短时缓存与 `auth_version` 即时失效**（防 Argon2id 慢哈希 CPU DoS）：
   - 推荐客户端先调 `/api/v1/auth/token` 换取短期 JWT；当直接携带用户名密码调用时，仅对**校验成功**的凭证写入内存短缓存（TTL `300s`），缓存键为：
     $$K_{\text{auth}} = \text{HMAC-SHA256}\big(\text{server\_pepper},\ \texttt{f"\{user.id\}:\{user.auth\_version\}:\{plaintext\_password\}"}\big)$$
@@ -409,11 +415,12 @@ stateDiagram-v2
 - `POST /api/v1/client/compare`
 - Content-Type：`multipart/form-data`（字段 `file` 接收单个 `.stp`/`.step`，可选字段 `top_n` 默认 5，`mode=hybrid|sync|async` 默认 `hybrid`）
 - 鉴权方式：同上（HTTPS Header/Body 或 Token）。
-- 业务规则：有界队列检查（满额返回 `503 QUEUE_FULL`）→ 校验企业隔离或试用 5 次原子预占 → PostgreSQL `SKIP LOCKED` 派发 → 常驻 OCCT 子进程解析（损坏文件 CAS 回滚预占返回 `422 INVALID_STEP_FILE`）+ 任务 Worker 内复用 `igl.AABB` 树按生效规则精排 → 在 `sync_wait_timeout`（默认 `25s–30s`）内完成则 CAS 实扣并返回 `200 OK`，超出等待窗口则返回 `202 Accepted` 及 `job_id` 供客户端轮询 `GET /api/v1/client/compare/{job_id}`。
+- 业务规则：有界队列检查（满额返回 `503 QUEUE_FULL`）→ 校验企业隔离或试用 5 次原子预占 → PostgreSQL `SKIP LOCKED` 派发 → 常驻 OCCT 子进程解析（损坏文件 CAS 回滚预占返回 `422 INVALID_STEP_FILE`）+ 任务 Worker 内复用 `igl.AABB` 树按生效规则精排 → 在 `sync_wait_timeout`（本机默认 `25s`，配置上限 `30s`）内完成则 CAS 实扣并返回 `200 OK`，超出等待窗口则返回 `202 Accepted`、`job_id`、`Location` 和 `Retry-After`，供同一账号轮询 `GET /api/v1/client/compare/{job_id}`。Python 和 PowerShell 示例按该任务的相对地址继续查询，并在调用方明确选择时回传候选。[客户端示例](../Platform/client_sdk/README.md)
 - Response（`200 OK`）：
   ```json
   {
-    "job_id": "cmp_20261127_009",
+    "job_id": 1009,
+    "status": "DONE",
     "rule_version": "v3",
     "termination": "exact_pruned",
     "trial_remaining": null,
@@ -449,9 +456,11 @@ stateDiagram-v2
 
 ### 5.3 服务端 Web 端核心 API 路由总览
 
-- **账号与企业**：`/api/v1/auth/register`、`/api/v1/auth/login`、`/api/v1/auth/bind-invite`、`/api/v1/admin/enterprises`、`/api/v1/admin/invite-codes`
-- **模型库与审核台**：`/api/v1/models`（按企业/名称/MD5/上传人/日期筛选）、`/api/v1/models/batch-upload`（服务端直传）、`/api/v1/admin/models/pending`、`/api/v1/admin/models/{id}/approve`、`/api/v1/admin/models/{id}/reject`、`/api/v1/models/{id}/glb`
-- **规则配置**：`/api/v1/rules/active`、`/api/v1/admin/rules`（新建/更新模板、校验总和 `100%`、切换生效规则）
+首次初始化通过 `python -m app.cli init-admin` 创建或提升系统管理员，可同时激活默认全局规则。匿名端可查注册状态，开关开启后可获取短时、一次性的本地 SVG 验证码并注册试用用户。切换开关仅限系统管理员，动作进入审计。
+
+- **账号与企业**：`/api/v1/auth/registration-status`、`/api/v1/auth/registration-captcha`、`/api/v1/auth/register`、`/api/v1/admin/settings/registration`、`/api/v1/auth/login`、`/api/v1/auth/bind-invite`、`/api/v1/admin/enterprises`、`/api/v1/admin/invite-codes`
+- **模型库与审核台**：`/api/v1/models`（可见模型）、`/api/v1/enterprise/models`（本企业五态台账）、`/api/v1/models/batch-upload`（管理员直传）、`/api/v1/admin/models`（筛选五态台账）、`/api/v1/admin/models/batch-review`、`/api/v1/admin/audit-logs`、`/api/v1/admin/models/pending`、`/api/v1/admin/models/{id}/approve`、`/api/v1/admin/models/{id}/reject`、`/api/v1/models/{id}/glb`
+- **规则配置**：`/api/v1/rules/active`、`/api/v1/admin/rules`（新建不可变规则版本、校验总和 `100%`、按作用域切换生效规则）
 - **网页对比工作台**：`/api/v1/compare/upload`（异步创建任务）、`/api/v1/compare/jobs/{job_id}`（轮询进度与结果）、`/api/v1/compare/jobs/{job_id}/select`（点击候选选中回写 `selected_count`）、`/api/v1/compare/jobs/{job_id}/query/glb` 与 `/api/v1/compare/jobs/{job_id}/models/{model_id}/glb`（任务所有者读取已完成任务的查询件与可见候选预览，候选使用任务冻结的特征版本）
 
 ---
@@ -463,13 +472,16 @@ stateDiagram-v2
    - 左侧：上传待测 `.stp`、进度轮询条、高相似度候选 Top-N 列表（展示模型名、总分、缺失提示徽标）与折叠的「待复核」区（对称歧义/特征不足）；点击某候选触发 `select` 回写选中次数；点击「详情」弹出各维度实测误差、原始权重 vs 有效权重与得分拆解。
    - 右侧：Three.js 视口，支持**双视口同步旋转缩放并排对比**；通过对齐校验且非「待复核」的候选允许切换至**同尺度双色半透明叠加**（应用 $C_{\text{新}} T C_{\text{旧}}^{-1}$）及新/旧单模显隐切换；「待复核」候选强制禁用叠加按钮并提示原因。
 2. **模型库台账与待审审核台**：完整展示 `md5码`、`模型名称`、`上传/入库日期`、`上传人`、`模型特征值（可展开 JSON/摘要）`、`对比选中次数`、`所属企业`、`状态（五态）`；待审页支持批量勾选通过/驳回，并查看 `PARSE_FAILED` 错误诊断。
-3. **服务端相似度规则配置页**：`D1–D7` 滑块/数值输入框实时校验总和 `100%`；各维度零分误差阈值配置；“双方缺失”与“单方缺失”下拉策略配置；精排上限 $K$ 配置；多项目规则模板保存与一键启用。
+3. **服务端相似度规则配置页**：`D1–D7` 数值输入实时校验总和 `100%`，可配置零分阈值、双方和单方缺失策略及精排上限 $K$。全局和企业规则可保存为新版本并一键激活。
+4. **企业、注册和审计**：管理后台可创建企业、创建或停用邀请码、管理公开注册开关和查询审计事件。试用用户绑定邀请码后重新登录，旧令牌立即失效。
 
 ---
 
 ## 七、验收测试矩阵与阶段 1 待冻结参数清单
 
-### 7.1 六大自动化/联调验收矩阵（严格对应 `STEP-SIM-004` 第 6 节）
+### 7.1 六大自动化/联调验收矩阵（对应 `STEP-SIM-004` 第 6 节）
+
+本地证据覆盖 PostgreSQL、业务 API、代理、浏览器和自制 STEP。现场仍需按此矩阵执行真实样本和目标机器验证。[本地审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md) · [现场延期清单](../CRDocs/DEFERRED.md)
 
 | 验收项 | 测试方法与通过红线 |
 | --- | --- |
@@ -489,6 +501,6 @@ stateDiagram-v2
 | 无邀请码注册防刷门槛 | IP 限流 + 本地生成图形验证码 + 后台可关闭自助注册开关 | 客户运维/安全方 |
 | 规则生效作用域 | 全局默认规则 + 支持按企业覆盖 | 客户业务方 |
 | 客户端对比返回数量与模式 | 默认混合同步返回 Top-5（等待 `25s–30s`，超时转 `202` 任务号轮询） | 客户技术对接人 |
-| 单文件上限 / 精排上限 $K$ / 单件 OCCT 超时 / 任务总超时 `compare_job_timeout` / 预占回收 `reaper_ttl` | `50 MB` / `K=50` / `60s` / `120s` / `>= 210s`（强制 `> 排队上限 + compare_job_timeout + 30s`） | 双方技术联合冻结 |
+| 单文件上限 / 精排上限 $K$ / 单件 OCCT 超时 / 任务总超时 `compare_job_timeout` / 预占回收 `reaper_ttl` | `50 MB` / `K=50` / `60s` / `120s` / `211s`（强制 `> 排队上限 + compare_job_timeout + 30s`） | 双方技术联合冻结 |
 | 预登记正例集 / Top-5 找回率门槛 / 同步响应目标 | 20–30 组正例对（不足时第 3 项只统计不设硬门槛）/ 阶段 2 出口跑基线签认（占位 `>= 80%`）/ 同步对比 `P95 <= 30s` | 双方联合签认 |
 | 前端框架与唯一首期部署目标 | React（2026-11-28 确认）/ Linux Docker 或 Windows Server 服务化二选一 | 首期部署目标待阶段 1 冻结 |

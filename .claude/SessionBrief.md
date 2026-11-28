@@ -14,7 +14,7 @@
   - 版本化特征：`model_features(model_id, feature_version, ...)` + `active_feature_version` 全局指针，升级全库就绪并增量补齐后再原子切换；首期不跨企业共享底层几何缓存。
 - **前端选型**：用户于 2026-11-28 确定使用 React，三维查看器采用本地打包的 Three.js。
 - **Git 现状**：当前在 `feat/platform-v1` 分支，`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
-- **代码交接**：STEP-PLAT-009 公开注册防刷与管理员初始化已独立审核通过并归档。本机 PostgreSQL 18.7 后端 76/76、前端 7/7、CLI 与前端生产构建通过。见 [审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md) · [活动审核状态](../CRDocs/STATUS.md) · [有效延期项](../CRDocs/DEFERRED.md)。
+- **本地闭环**：STEP-PLAT-008～010 已全部独立审核通过并归档。STEP-PLAT-010 本机 PostgreSQL 18.7 后端 77/77、前端 7/7，双客户端与 Chrome/Edge 端到端冒烟由执行者完成。见 [审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md) · [有效延期项](../CRDocs/DEFERRED.md)。
 
 ## 未决前提（阶段 1 签认冻结）
 - 客户 20–50 件真实 `.stp` 样本盘点（协议、语义 PMI 可读率、材料填写率、闭合/开壳/多实体占比、单件 OCCT 与单次 `igl` ICP 耗时）。
@@ -23,9 +23,9 @@
 
 ## 最近交付索引
 - [当前待推进](Plan.md) · [详细开发计划](../Docs/STEP模型相似度对比与检索系统详细开发计划.md) · [详细开发设计文档](../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md)
-- [STEP 平台操作帮助](../Docs/STEP平台操作帮助.md)：面向小白用户的本地配置、启动、功能模块和实际测试步骤；明确当前可进入受控测试但尚未达到客户生产验收
+- [STEP 平台操作帮助](../Docs/STEP平台操作帮助.md)：Windows 本地部署、管理员初始化、浏览器及 SDK 测试步骤
 - [多企业平台模块记忆](contexts/08-similarity-platform.md) · [Demo 模块记忆](contexts/07-customer-demo.md)
 - [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)
 
 ## 下一步
-推进 STEP-PLAT-010 客户端 SDK 示例、本地仿真部署包和 Chrome/Edge 冒烟。客户样本及目标环境契约并行待签认。
+客户样本和服务器清单到位后，执行样本盘点、正例集和目标环境契约签认，随后联调并完成现场六大验收。当前可按操作帮助使用本机仿真环境测试。

@@ -32,13 +32,16 @@
 
 - `STEP-PLAT-009` 公开注册防刷与管理员初始化已独立审核通过。注册持久开关默认关闭，验证码与 IP 限流采用单进程边界，注册后五次对比与邀请码升级、CLI 幂等提权和旧凭证撤销均已复测。见 [审核归档](../../CRDocs/archive/2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md)。
 
+- `STEP-PLAT-010` 客户端 SDK 与本地仿真已独立审核通过。Windows PowerShell 7 使用 Nginx 托管前端并代理同源 API，PostgreSQL 队列随 FastAPI 启停。Python 与 PowerShell 流式调用支持 200/202 和选中回写。查询文件清理默认干跑，取得 PostgreSQL 事务级独占锁后复查任务与模型引用。Chrome/Edge 本机软件 WebGL 冒烟已完成。[审核归档](../../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md)
+
 ## 待推进与待验证
-- STEP-PLAT-010 当前推进 Python 与 curl/PowerShell、仿真部署、查询文件清理及 Chrome/Edge 冒烟。
+- 客户端 SDK 轮询非 200/202 或网络中断时的任务编号提示由 `PLAT-010-P2-1` 跟踪。
 - 表单上传代理限流和 Starlette 升级兼容由 `PLAT-006-P2-1` 跟踪。目标环境 PostgreSQL、HTTPS/可信代理、多进程限流、原件保留和孤立文件处置见 [延期项](../../CRDocs/DEFERRED.md)。
 - 客户 20–50 件真实 `.stp` 的协议/PMI/材料/闭合性分布，以及单件 OCCT 与单次 `igl` ICP 实测耗时（不可由本地闭环替代）；
 - 唯一首期部署目标（Linux Docker / Windows Server）、单方缺失默认策略、审核角色粒度、注册防刷门槛、规则作用域、预登记正例集（20–30 组）及找回率/P95 门槛。
 
 ## 入口文件
+- [本地仿真部署](../../Platform/deploy/README.md) · [客户端示例](../../Platform/client_sdk/README.md)
 - [当前代码审核状态](../../CRDocs/STATUS.md)
 - [STEP 平台操作帮助](../../Docs/STEP平台操作帮助.md)：面向测试人员的环境配置、启动顺序、工作台操作、管理员 API 与边界说明
 - [详细开发设计文档](../../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md)

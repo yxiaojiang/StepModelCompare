@@ -3,6 +3,8 @@
 **依据基线**：`STEP-SIM-004` + `STEP-SIM-005`（均已 ADOPTED，见 [PlanDocs/DECISIONS.md](../PlanDocs/DECISIONS.md)） · [详细开发设计文档](STEP模型相似度对比与检索系统详细开发设计文档.md) · [报价单（92 人/天 / ¥266,340）](STEP模型相似度对比与检索系统开发报价单.xlsx)  
 **总体排期**：单人独立开发按模块依赖顺序推进（商务对外报价口径保留 **92 人/天**，规划周期 **10–12 周**，不含客户侧服务器/证书/样本整理等待时间）。  
 **技术收口基线**：已合入 `STEP-SIM-005` 采纳修正（`S5-1` 至 `S5-4`：配额 CAS 迟到结果拦截与 `compare_job_timeout`、有界 LRU 的 HMAC+`auth_version` 鉴权缓存与双限流、OCCT/ICP 分层 Worker 与 PostgreSQL `SKIP LOCKED` 队列、`model_features` 版本隔离及切换前查漏补齐）。  
+**进度（2026-11-28）** 本地全链路已闭环，客户样本签认和现场验收待推进。[STEP-PLAT-010 归档](../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md)
+
 **说明**：本文由 `.claude/Plan.md` 迁出（2026-11-27），`.claude/Plan.md` 按项目规则只保留当前 1–3 项待推进工作。
 
 ---
@@ -15,7 +17,7 @@
 
 ---
 
-## 阶段 1：客户样本盘点与安全/接口/规则契约冻结（与基础骨架并行）
+## 阶段 1：客户样本盘点与安全/接口/规则契约冻结（本地骨架已完成）
 
 **目标**：拿真实数据摸底，把所有可能返工的边界参数一次签认冻结；不依赖冻结参数的数据库与 Worker 骨架同步搭建。
 
@@ -39,7 +41,7 @@
 
 ## 阶段 2：多维特征引擎与动态有效权重评分内核（对应报价模块一 37 人/天）
 
-**目录**：`Platform/backend/app/geometry_engine/`、`Platform/backend/app/rules/`、`Platform/backend/app/compare/`
+**目录** `Platform/backend/app/geometry_engine/`、`Platform/backend/app/repository/rules.py`、`Platform/backend/app/compare/`
 
 阶段 2 里程碑 `ecc9474` 已提交。独立审核与实测边界见 [STEP-PLAT-004 归档](../CRDocs/archive/2026-11-28_STEP-PLAT-004_D5精排与动态评分剪枝/INDEX.md)。
 
@@ -63,35 +65,35 @@
 
 ## 阶段 3：多企业权限、五态待审台账与服务端规则后台（对应报价模块二 31 人/天）
 
-**目录**：`Platform/backend/app/db/`、`auth/`、`models_mgmt/` 及对应管理端页面
+**目录** `Platform/backend/app/db/`、`Platform/backend/app/auth/`、`Platform/backend/app/repository/` 及 `Platform/frontend/` 管理页面
 
-已独立审核的服务端交付见 [STEP-PLAT-005](../CRDocs/archive/2026-11-28_STEP-PLAT-005_鉴权隔离与试用配额/INDEX.md) 和 [STEP-PLAT-006](../CRDocs/archive/2026-11-28_STEP-PLAT-006_五态入库与对比调度/INDEX.md)。
+已独立审核的服务端交付见 [STEP-PLAT-005](../CRDocs/archive/2026-11-28_STEP-PLAT-005_鉴权隔离与试用配额/INDEX.md)、[STEP-PLAT-006](../CRDocs/archive/2026-11-28_STEP-PLAT-006_五态入库与对比调度/INDEX.md)、[STEP-PLAT-008](../CRDocs/archive/2026-11-28_STEP-PLAT-008_可视化管理后台/INDEX.md) 和 [STEP-PLAT-009](../CRDocs/archive/2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md)。
 
-- [ ] **3.1 账号认证、HMAC+`auth_version` 鉴权缓存与 5 次并发 CAS 预占限额（11 人/天）**
+- [x] ~~**3.1 账号认证、HMAC+`auth_version` 鉴权缓存与 5 次并发 CAS 预占限额（11 人/天）**~~
   - ~~实现数据库表结构与 Alembic 迁移（`enterprises`、`invite_codes`、`users`〔含 `auth_version`〕、`trial_reservations`、`models`、`model_features`、`similarity_rules`、`compare_jobs`、`compare_results`、`audit_logs`）。~~
   - ~~实现 Argon2id、JWT 登录、Basic Auth、HMAC 有界 LRU/TTL 成功缓存、`auth_version` 即时失效和 IP + 账号双限流。~~
   - ~~实现企业创建和查询、邀请码创建/查询/撤销及限次原子绑定。~~
   - ~~实现试用任务原子入队和 5 次预占、结果 CAS 实扣、失败回滚及过期回收，接通已领取试用任务的精排与结算。~~
   - ~~封装 Repository 层 `apply_visibility_scope`，用于列表、详情、GLB、对比候选和结果发布。~~
   - ~~接通企业/试用对比、Web/客户端上传与轮询、常驻消费和定时回收。~~
-  - 注册入口（IP 限流 + 本地验证码 + 后台开关），依赖阶段 1 签认。
-- [ ] **3.2 模型台账管理、五态审核流与 MD5 幂等去重（13 人/天）**
+  - ~~交付默认关闭的公开注册、IP 限流、一次性 SVG 验证码、五次试用额度、邀请码升级和管理员初始化 CLI。~~
+- [x] ~~**3.2 模型台账管理、五态审核流与 MD5 幂等去重（13 人/天）**~~
   - ~~实现服务端批量上传、五态审核、同企 MD5 去重、失败重提、查询独立归档和满队列 `503`。~~
   - ~~台账 API 落库并返回六项必记字段，支持多条件筛选。~~
-  - 开发可视化台账与批量审核交互，展示 MD5、模型名称、日期、上传人、模型特征值和对比选中次数。
-- [ ] **3.3 服务端规则配置与管理后台（7 人/天）**
+  - ~~交付可视化台账、五态筛选和批量审核，展示 MD5、模型名称、日期、上传人、特征摘要和选中次数。~~
+- [x] ~~**3.3 服务端规则配置与管理后台（7 人/天）**~~
   - ~~实现规则配置后台 API、版本激活、企业覆盖和任务快照落库。~~
-  - 开发可视化规则配置页（`D1–D7` 滑块/输入实时校验 `100%`、零分阈值、双/单方缺失策略、上限 $K$、多项目模板保存与一键生效）。
-  - 开发企业/邀请码/试用配额与审核日志管理页，补记管理员直传审计（`PLAT-006-P2-1`）。
-- [ ] **阶段 3 放行条件**
+  - ~~交付可视化规则配置页，实时校验 `D1–D7` 总和 `100%`，可配置阈值、缺项策略与上限 $K$，可保存并激活全局或企业规则版本。~~
+  - ~~交付企业和邀请码管理、试用用户绑定入口、注册设置和审计日志，记录管理员直传事件。~~
+- [x] ~~**阶段 3 本地放行条件**~~
   - ~~本机 PostgreSQL 和 ASGI 验证 10 路并发 5 次限额无穿透、损坏件准确回滚、超时回收后迟到结果零落库。~~
-  - 四角色越权矩阵测试 0 泄漏，并在矩阵中核对 `PENDING` 与 `PARSE_FAILED` 检索命中为 0。现有用例已覆盖待审不可读、解析失败不可读且未进入回归场景的候选结果。
+  - ~~本机 PostgreSQL、ASGI 与 Worker 四角色隔离矩阵通过，`PENDING` 与 `PARSE_FAILED` 在候选与待复核结果中均为零命中。~~
 
 ---
 
 ## 阶段 4：三维图形化对比工作台、客户端双 API 与联调验收（约 2.5–3 周 · 对应报价模块三 24 人/天）
 
-**目录**：`Platform/frontend/`、`Platform/backend/app/client_api/`、`Platform/client_sdk/`、`Platform/deploy/`
+**目录** `Platform/frontend/`、`Platform/backend/app/workflow_api.py`、`Platform/client_sdk/`、`Platform/deploy/`
 
 - [x] ~~**4.1 服务端三维图形化对比工作台（13 人/天）**~~
   - ~~集成 React 工作台和本地打包的 Three.js 查看器，支持同尺度双视口同步旋转缩放、通过门禁后的双色半透明叠加（$C_{\text{新}} T C_{\text{旧}}^{-1}$）与单模显隐。~~
@@ -99,68 +101,23 @@
   - ~~接通工作台上传、进度轮询、结果展示和选中回传。按任务授权读取查询件和候选 GLB，候选使用任务冻结的特征版本。~~
   - ~~展示「待复核」折叠区并禁用叠加，展示分项误差、有效权重和单方缺失详情，固定展示工程边界提示。~~
   - 交付证据见 [STEP-PLAT-007 独立审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-007_React三维对比工作台/INDEX.md)。
-- [ ] **4.2 客户端双 API、安全限流与调用示例（11 人/天）**
+- [x] ~~**4.2 客户端双 API、安全限流与调用示例（11 人/天，本地范围）**~~
   - ~~交付 `POST /api/v1/auth/token`、`POST /api/v1/client/models/batch-upload`、`POST /api/v1/client/compare`、`GET /api/v1/client/compare/{job_id}`、`POST /api/v1/client/compare/{job_id}/select` 及 OpenAPI 接口描述。~~
   - ~~实现 URL Query 凭证拦截、应用日志脱敏、进程内频率限制及单文件、批次文件数和 multipart 请求体上限。~~
-  - 验证目标环境 HTTPS、可信代理和多进程限流，落实签认的暂存磁盘配额、查询原件保留期限及孤立文件处置。
-  - 交付 `Platform/client_sdk/` 调用示例脚本（Python / curl）。
-- [ ] **4.3 整机联调、六大验收矩阵与部署交付**（当前未分配工时，见 `STEP-SIM-005`）
+  - ~~交付 `Platform/client_sdk/` Python 与 PowerShell 脚本，验证待审上传、`200/202` 和选中回传。~~
+- [ ] **4.3 目标环境联调、六大验收矩阵与部署交付**（当前未分配工时，见 `STEP-SIM-005`）
+  - ~~交付 Windows 本地 Nginx 仿真包、启停探活、查询保留期清理及操作帮助，通过 Chrome/Edge 冒烟。~~
+  - 实测目标环境 HTTPS、外层可信代理、跨进程限流与 OCCT 内存熔断，落实暂存盘配额、查询保留期、孤立文件处置及容量告警。
   - 在目标环境执行 [详细开发设计文档](STEP模型相似度对比与检索系统详细开发设计文档.md) 第 7.1 节全部六大验收测试（含完整检索找回分母统计与四类归因）；
   - 交付部署脚本（按阶段 1 冻结的首期部署目标）、联调验收报告与运维手册。
 - [ ] **阶段 4 放行条件**：六大验收维度全部通过，客户签收上线。
 
 ---
 
-## 附录：本地全链路闭环剩余切片细化计划（STEP-PLAT-008 ～ STEP-PLAT-010）
+## 附录：本地全链路闭环记录（STEP-PLAT-008～010）
 
-> **推进策略（2026-11-28 确认）**：在客户真实 STEP 样本与机房清单到位前，先在本地完成全部软件功能闭环与仿真部署包，使所有角色均可在浏览器与客户端脚本内跑通完整业务；客户现场到位后仅需替换网络/证书并运行样本盘点脚本校准参数即可上线。各切片均须遵守 `.claude/Rules.md` 第 7 节（零冗余重型依赖、全中文注释、1000/1500 行门禁、严禁改动 `Demo/`、CRDocs 独立审核闭环）。
+- [x] ~~**STEP-PLAT-008 可视化管理后台**~~ — 五态台账、批量审核、规则、企业与邀请码、审计和四角色隔离矩阵通过。[独立审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-008_可视化管理后台/INDEX.md)
+- [x] ~~**STEP-PLAT-009 公开注册防刷与管理员初始化**~~ — 注册开关、一次性 SVG 验证码、五次试用配额与邀请码升级、`init-admin` CLI 通过。[独立审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md)
+- [x] ~~**STEP-PLAT-010 客户端 SDK、本地仿真部署与浏览器冒烟**~~ — Python/PowerShell 双客户端、Nginx 同源仿真、启停探活与保留期清理已交付。独立复跑本机 PostgreSQL 18.7 后端 77/77、前端 7/7、生产构建和 Nginx 配置检查通过。执行者完成双客户端及 Chrome、Edge 端到端冒烟。[独立审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md)
 
-### 切片 `STEP-PLAT-008`：可视化管理后台（模型台账、五态审核、规则配置与企业/邀请码/审计）
-
-- **状态（2026-11-28）**：已实施并通过独立审核。后端 PostgreSQL 18.7 全量 69/69，前端 6/6 且生产构建通过。[独立审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-008_可视化管理后台/INDEX.md)。
-
-- **目标**：把已有管理员与企业入库 API 升级为浏览器可视化操作，彻底告别手敲 HTTP 接口，同步收口阶段 3 的四角色越权矩阵与两项历史 P2。
-- **后端增量（最小改动，不引入新重型依赖）**：
-  1. **补记管理员直传审计**（核销 `PLAT-006-P2-1` 第一项）：`POST /api/v1/models/batch-upload` 成功入库写入 `AuditLog(action="MODEL_DIRECT_UPLOADED", target_type="model", target_id=model_id)`。
-  2. **管理端分页与批量接口**：
-     - `GET /api/v1/admin/models`：系统管理员按五态（`PENDING`/`INDEXING`/`APPROVED`/`PARSE_FAILED`/`REJECTED`）、`enterprise_id`、`name`、`md5`、`uploader_id`、`after_id`（int64 校验）分页查询，返回 6 项必记字段及 `reject_or_error_reason`、`is_public_demo`；
-     - `POST /api/v1/admin/models/batch-review`：系统管理员批量通过（可选 `public_demo`）或驳回（必填 `reason`），复用 `review_model` 原子事务与审计，逐件返回成功/冲突结果；
-     - `GET /api/v1/admin/audit-logs`：分页只读审计日志（严禁回显密码、Token 或邀请码明文）。
-  3. **核销 `PLAT-007-P2-1`**：放宽 `Platform/backend/tests/test_workflow_api.py` 中 `_poll` 25 秒硬超时至 45 秒（或支持环境变量覆盖），消除 Windows 高负载下偶发抖动。
-- **前端增量（`Platform/frontend/`，严控单文件 < 1000 行）**：
-  1. 顶部增加角色感知导航栏：所有登录用户可见“三维对比工作台”，企业用户可见“企业模型上传与台账”，`SYS_ADMIN` 额外可见“管理后台”；令牌仍仅驻留内存。
-  2. **模型台账与五态审核页**：展示 6 项必记字段（MD5、模型名称、日期、上传人、特征摘要、选中次数）、五态标签与筛选；支持企业批量上传（进 `PENDING`）、管理员选定企业直传（进 `INDEXING`）以及勾选待审件批量通过/驳回。
-  3. **可视化规则配置页**：`D1–D7` 权重滑块/输入框实时校验总和 `100%`、零分阈值、双/单方缺失策略、`max_refine_k`、全局/企业作用域选择、保存不可变新版本与一键激活。
-  4. **企业、邀请码与审计页**：企业创建/列表、邀请码创建/列表/停用、试用账号“输入邀请码绑定企业”可视化入口，以及只读审计日志列表。
-- **验收与自测门禁**：
-  - 真实 PostgreSQL + ASGI 补齐**四角色越权矩阵测试**（`SYS_ADMIN` / `ENT_ADMIN` / `ENT_USER` / `TRIAL_USER` 跨租户与跨角色 0 泄漏，并核实 `PENDING` 与 `PARSE_FAILED` 检索命中为 0）；
-  - 前端 `npm test` 覆盖规则 `100%` 校验、批量审核载荷及角色视图门禁，`npm run build` 成功；`Demo/` 与 `demo-v0.3.1` 一致。
-
-### 切片 `STEP-PLAT-009`：公开注册防刷闭环与管理员初始化 CLI
-
-- **状态（2026-11-28）**：已实施并通过独立审核。本机 PostgreSQL 18.7 后端 76/76，前端 7/7，CLI 和前端生产构建通过。[审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md)。
-
-- **目标**：打通“自助注册试用账号 → 免费对比 5 次 → 绑定邀请码升级企业账号”全自助闭环，并补齐开发/运维受控初始化首个系统管理员的命令行工具。
-- **后端交付**：
-  1. **公开注册开关**：在数据库配置表（提供可回滚 Alembic 迁移）或受控状态表持久化 `public_registration_enabled`，提供 `GET /api/v1/auth/registration-status`（公开只读开关状态）与 `PATCH /api/v1/admin/settings/registration`（仅 `SYS_ADMIN` 可切换并记审计日志）。
-  2. **本地轻量图形验证码（零外部重型依赖）**：服务端本地生成一次性 SVG 验证码（含随机干扰线/字符偏移，不引入 Redis 或重型图像库），令牌以有界 LRU/TTL 内存存储 + HMAC 签名防伪造，校验一次即焚（防重放）。
-  3. **公开注册接口 `POST /api/v1/auth/register`**：校验开关开启、IP 维度限流（复用 `AuthRateLimiter`，超限返 `429`）、图形验证码、用户名唯一性与密码长度，创建 `TRIAL_USER`（`is_trial=True, used_count=0, in_flight_count=0`）并写审计；校验错误统一脱敏 `422`。
-  4. **首个管理员初始化 CLI**：`python -m app.cli init-admin`（支持交互输入或环境变量读密，禁止明文密码参数进命令行进程表，幂等创建/提权 `SYS_ADMIN`，可选同步激活默认全局规则）。
-- **前端交付**：
-  - 登录弹窗新增“注册试用账号”标签页（加载/点击刷新本地 SVG 验证码、提交注册并提示 5 次试用额度与邀请码绑定入口）；开关关闭时清晰展示不可注册提示。
-- **验收与自测门禁**：
-  - PostgreSQL + ASGI 回归覆盖注册开关关闭 `403`、错误/过期/重放验证码拒绝、IP 限流 `429`、新注册账号走通“5 次试用配额 → 绑定邀请码转 `ENT_USER` → 旧令牌/旧权限即时失效”、以及 `init-admin` CLI 幂等与脱敏测试。
-
-### 切片 `STEP-PLAT-010`：客户端调用示例与本地仿真生产部署包
-
-- **状态（2026-11-28）**：进入实施。[当前审核状态](../CRDocs/STATUS.md)。
-
-- **目标**：提供开箱即用的客户端调用示例与本地仿真生产部署脚本，在本地以“前端 `dist/` + 反向代理 + PostgreSQL + 常驻队列”跑通完整链路，缩短客户现场交付周期。
-- **交付物**：
-  1. **`Platform/client_sdk/`**：提供 Python 与 `curl`/PowerShell 示例脚本及 `README.md`，完整演示“登录换 Token → 批量上传待审模型 → 混合同步提交对比（处理 `200` 与 `202` 轮询）→ 选中回传”。
-  2. **`Platform/deploy/`**：
-     - 反向代理配置模板（Nginx / Caddy）：托管 `frontend/dist` 静态产物、同源 `/api` 转发至 FastAPI、请求体上限与未认证表单上传限流/超时加固（对应 `PLAT-006-P2-1`）、可信代理真实 IP 透传说明及 HTTPS 证书挂载位；
-     - 本地仿真生产启停与健康检查脚本；
-     - 存储卷查询原件与孤立 `.glb`/`.step` 定期清理脚本（支持 `--retention-days` 与默认 `--dry-run` 干跑防误删，仅清理已终结或孤立查询文件，不触碰在途任务与活跃模型）。
-  3. **文档与本地多浏览器冒烟**：更新 `Docs/STEP平台操作帮助.md`（补充管理后台、公开注册、`init-admin` CLI 与仿真部署步骤）；在本机通过反向代理访问 `dist/` 产物，在 Chrome 与 Edge 各跑通一次端到端冒烟并记录实测环境与耗时。
-- **现场交付边界（不可跳过）**：本地三切片全部通过后，到达客户现场仍须执行 ① 20–50 件客户真实 `.stp` 样本盘点与规则/超时/找回率校准（`PLAT-DEF-001`）；② 目标服务器 OS 内存熔断（Linux `RLIMIT_AS`/cgroup 或 Windows Job Object）、真实 HTTPS/可信代理多进程压测与客户办公机浏览器/GPU 兼容性验收（`PLAT-DEF-002/003`）。
+客户样本盘点、目标部署契约、现场六大验收和仍开放的 P2 继续按 [延期清单](../CRDocs/DEFERRED.md) 跟踪。现场发布以阶段 4 放行为准。

@@ -31,4 +31,8 @@
 
 ## STEP-PLAT-006 非阻断跟踪项
 
-- **`PLAT-006-P2-1`（OPEN｜表单鉴权前置防大包与 Starlette 私有属性兼容）** 目标部署环境在反向代理层收紧无 Header 表单上传的未认证限流/超时（随 `PLAT-DEF-003`）。升级 Starlette/FastAPI 时回归校验 `uploads.py:65` 异常文件清理兼容。见 [STEP-PLAT-006 独立审核](archive/2026-11-28_STEP-PLAT-006_五态入库与对比调度/REVIEW.md)。
+- **`PLAT-006-P2-1`（OPEN｜表单鉴权前置防大包与 Starlette 私有属性兼容）** 本机 Nginx 模板已实现无 Authorization 表单体积、频率、并发及读取间隔限制。冻结部署环境后实测这些限制与外层代理协同（随 `PLAT-DEF-003`）。升级 Starlette/FastAPI 时回归校验 `uploads.py:65` 异常文件清理兼容。见 [STEP-PLAT-006 独立审核](archive/2026-11-28_STEP-PLAT-006_五态入库与对比调度/REVIEW.md)。
+
+## STEP-PLAT-010 非阻断跟踪项
+
+- **`PLAT-010-P2-1`（OPEN｜客户端 SDK 轮询遇到非 `200/202` 错误或中断时未输出 `job_id`）** `Platform/client_sdk/example.py:70,85-86` 与 `Platform/client_sdk/example.ps1:110,123` 在超时分支保留了任务编号，但提交返回与轮询失败异常未附带 `job_id`；后续维护时补充输出即可，不阻断当前切片闭环。见 [STEP-PLAT-010 独立审核](archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/REVIEW.md)。
