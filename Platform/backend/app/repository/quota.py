@@ -1,6 +1,7 @@
 """管理试用任务的入队、预占与结算。依赖 SQLAlchemy，在短事务内维护任务和配额一致性。"""
 
 from collections.abc import Sequence
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import case, func, select, update
@@ -39,13 +40,14 @@ def enqueue_trial_compare(
 
 
 def enqueue_compare(
-    engine: Engine, settings: Settings, actor: VisibilityUser, *, source: str, query_filename: str,
+    engine: Engine | Connection, settings: Settings, actor: VisibilityUser, *, source: str, query_filename: str,
     query_md5: str, auth_version: int, query_storage_path: str | None = None, top_n: int | None = None,
     target_enterprise_id: int | None = None, rule_snapshot: dict | None = None, now: datetime | None = None,
 ) -> int:
     """以统一容量门禁入队并返回任务 ID。试用身份同事务预占，其余身份只建立任务。
 
     公共入口传入可信存储键，事务内固定规则、特征版本、角色及租户。内部调用可提供已有规则快照。
+    传入 Connection 时复用调用方管理的 READ COMMITTED 事务；传入 Engine 时自行开启事务。
     QuotaError 表示队列满、身份失效或超试用配额，RuleUnavailable 表示未激活规则。
     """
     trial = actor.role == "TRIAL_USER" and actor.enterprise_id is None
@@ -56,9 +58,13 @@ def enqueue_compare(
         target = target_enterprise_id
     elif not trial:
         raise QuotaError("FORBIDDEN")
-    if engine.dialect.name == "postgresql":
-        engine = engine.execution_options(isolation_level="READ COMMITTED")
-    with engine.begin() as connection:
+    if isinstance(engine, Connection):
+        transaction = nullcontext(engine)
+    else:
+        if engine.dialect.name == "postgresql":
+            engine = engine.execution_options(isolation_level="READ COMMITTED")
+        transaction = engine.begin()
+    with transaction as connection:
         if connection.dialect.name == "postgresql":
             # 在 READ COMMITTED 下，拿到事务锁后以新的语句快照统计，避免并发入口突破队列上限。
             connection.execute(select(func.pg_advisory_xact_lock(_QUEUE_ADMISSION_LOCK)))

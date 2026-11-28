@@ -16,6 +16,7 @@ from starlette.datastructures import UploadFile
 from app.auth.cache import AuthCacheValue
 from app.compare.rule import ComparisonRule
 from app.db.model_features import vault_path
+from app.db.query_storage import lock_query_storage
 from app.db.models import Model, SimilarityRule
 from app.repository.compare_history import comparison_preview_key, read_comparison, select_comparison_model
 from app.repository.model_intake import accept_model_batch, review_model, upload_scope
@@ -240,18 +241,10 @@ def install_workflow_routes(router, current_user, require_admin, password_user) 
                     raise UploadError("INVALID_COMPARE_OPTIONS")
                 target = enterprise_id if actor.role == "SYS_ADMIN" else actor.enterprise_id
                 folder = f"queries/enterprise-{target}" if target is not None else f"queries/user-{actor.user_id}"
-                step = await run_in_threadpool(
-                    save_step, _vault(request), folder, file.filename or "", file.file, settings.max_file_size_bytes,
+                job_id = await run_in_threadpool(
+                    _enqueue_upload, engine, settings, actor, _vault(request), folder, file, source,
+                    enterprise_id, options.top_n,
                 )
-                try:
-                    job_id = await run_in_threadpool(
-                        enqueue_compare, engine, settings, actor, source=source, target_enterprise_id=enterprise_id,
-                        query_filename=step.filename, query_md5=step.digest, query_storage_path=step.key,
-                        auth_version=actor.auth_version, top_n=options.top_n,
-                    )
-                except (QuotaError, RuleUnavailable):
-                    step.path.unlink(missing_ok=True)
-                    raise
         except UploadError as error:
             return _error(str(error), error.status)
         except QuotaError as error:
@@ -315,6 +308,22 @@ def install_workflow_routes(router, current_user, require_admin, password_user) 
     def select_web(request: Request, job_id: PathId, body: SelectionInput, actor: AuthCacheValue = Depends(current_user)):
         """网页记录选择，同一候选最多累计一次，越权返回 404。"""
         return _select(request, actor, job_id, "WEB", body.model_id)
+
+
+def _enqueue_upload(engine, settings, actor, vault, folder, file, source, enterprise_id, top_n):
+    with engine.execution_options(isolation_level="READ COMMITTED").begin() as connection:
+        # 清理器必须等原件关联任务提交后才能判定孤立，保存与入队共用一条连接。
+        lock_query_storage(connection, writer=True)
+        step = save_step(vault, folder, file.filename or "", file.file, settings.max_file_size_bytes)
+        try:
+            return enqueue_compare(
+                connection, settings, actor, source=source, target_enterprise_id=enterprise_id,
+                query_filename=step.filename, query_md5=step.digest, query_storage_path=step.key,
+                auth_version=actor.auth_version, top_n=top_n,
+            )
+        except (QuotaError, RuleUnavailable):
+            step.path.unlink(missing_ok=True)
+            raise
 
 
 def _vault(request):

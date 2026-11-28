@@ -27,6 +27,7 @@ from app.db.models import (
     AuditLog, CompareJob, CompareResult, FeatureCatalog, Model, ModelFeature, RegistrationSettings,
     SimilarityRule, TrialReservation, User,
 )
+from app.db.query_storage import lock_query_storage
 from app.db.session import build_engine
 from app.enterprise import EnterpriseService
 from app.main import create_app
@@ -86,6 +87,49 @@ class WorkflowTests(unittest.TestCase):
     def _drop(server, schema):
         with server.begin() as connection:
             connection.exec_driver_sql(f"DROP SCHEMA {schema} CASCADE")
+
+    def test_query_retention_preserves_active_files_and_respects_registration_lock(self):
+        """使用真实 PostgreSQL 和 CLI 复测干跑、保留期、登记互斥和重复清理。"""
+        folder = self.vault / "queries" / f"user-{self.trial_id}"
+        folder.mkdir(parents=True)
+        with self.engine.begin() as connection:
+            now = connection.execute(select(func.clock_timestamp())).scalar_one()
+            old = now - timedelta(days=3)
+            for index, state in enumerate(("DONE", "FAILED", "RUNNING", "QUEUED", "DONE", None), start=1):
+                source = folder / f"{index:032x}.step"
+                for path in (source, source.with_suffix(".glb")):
+                    path.write_bytes(b"fixture")
+                    os.utime(path, (old.timestamp(), old.timestamp()))
+                if state is not None:
+                    finished = old if index in (1, 2) else now if index == 5 else None
+                    connection.execute(CompareJob.__table__.insert().values(
+                        user_id=self.trial_id, source="WEB", query_filename=source.name, query_md5="0" * 32,
+                        query_storage_path=source.relative_to(self.vault).as_posix(), rule_version_snapshot={},
+                        status=state, created_at=old, finished_at=finished,
+                    ))
+        library = self.vault / "models" / f"{7:032x}.step"
+        library.parent.mkdir()
+        library.write_bytes(b"fixture")
+        os.utime(library, (old.timestamp(), old.timestamp()))
+        script = _INI.parent.parent / "deploy" / "cleanup_queries.py"
+        env = {**os.environ, **self.env, "PYTHONPATH": str(_INI.parent), "PYTHONUTF8": "1"}
+
+        def run(*flags):
+            return subprocess.check_output(
+                [sys.executable, str(script), "--retention-days", "1", *flags],
+                env=env, encoding="utf-8", timeout=15,
+            )
+
+        with self.engine.begin() as connection:
+            lock_query_storage(connection, writer=True)
+            self.assertIn("跳过 12 个文件", run("--apply"))
+            self.assertEqual(len(list(folder.iterdir())), 12)
+        self.assertIn("可删除 6 个文件", run())
+        self.assertEqual(len(list(folder.iterdir())), 12)
+        self.assertIn("已删除 6 个文件", run("--apply"))
+        self.assertEqual({path.stem for path in folder.iterdir()}, {f"{number:032x}" for number in (3, 4, 5)})
+        self.assertTrue(library.is_file())
+        self.assertIn("已删除 0 个文件", run("--apply"))
 
     def _rule(self, client, name, dimension, enterprise=None):
         response = client.post("/api/v1/admin/rules", auth=self.admin, json={
