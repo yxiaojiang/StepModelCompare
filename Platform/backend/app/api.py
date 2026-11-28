@@ -19,6 +19,7 @@ from app.auth.service import AuthenticationError, AuthenticationRateLimited
 from app.db.model_features import active_feature_version, vault_path
 from app.db.models import AuditLog, Enterprise, FeatureCatalog, InviteCode, Model, ModelFeature, User
 from app.enterprise import EnterpriseError, EnterpriseService
+from app.registration_api import install_registration_routes
 from app.repository.visibility import VisibilityError, visible_glb_query, visible_model_query
 from app.workflow_api import install_workflow_routes
 
@@ -249,6 +250,7 @@ def build_api_router() -> APIRouter:
             pass
         raise HTTPException(404, "模型预览不存在")
 
+    install_registration_routes(router, require_admin, _client_ip)
     install_workflow_routes(router, current_user, require_admin, password_user)
     return router
 

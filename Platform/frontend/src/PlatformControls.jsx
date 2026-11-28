@@ -62,7 +62,7 @@ export function useAction(onExpired) {
       if (!signal.aborted) onSuccess(result);
     } catch (failure) {
       if (!signal.aborted) {
-        if (failure.status === 401) onExpired();
+        if (failure.status === 401 && onExpired) onExpired();
         else setError(failure.message);
       }
     } finally {

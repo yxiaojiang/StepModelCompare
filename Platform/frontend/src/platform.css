@@ -138,6 +138,12 @@
 .model-status.approved { color: #1b5d43; background: #dcf1e7; }
 .model-status.parse_failed, .model-status.rejected { color: #962e39; background: #fbe9ec; }
 
+.auth-tabs { margin-bottom: 1rem; }
+.auth-tabs button[aria-pressed="true"] { background: #e2f1f3; color: var(--accent-dark); border-color: #b7d9dd; }
+.captcha-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.captcha-controls img { border: 1px solid var(--outline); border-radius: 5px; }
+.registration-settings { justify-items: start; }
+
 @media (max-width: 900px) {
   .topbar-inner { flex-wrap: wrap; padding-block: 0.65rem; }
   .platform-nav { order: 3; width: 100%; }

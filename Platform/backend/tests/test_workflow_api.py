@@ -4,9 +4,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
-from threading import Barrier
+from threading import Barrier, Event
 from time import monotonic, sleep
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -18,8 +21,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.engine import make_url
 
 from app.auth.service import AuthService
+from app.auth.captcha import RegistrationCaptcha
 from app.config import Settings
-from app.db.models import AuditLog, CompareJob, CompareResult, FeatureCatalog, Model, ModelFeature, TrialReservation, User
+from app.db.models import (
+    AuditLog, CompareJob, CompareResult, FeatureCatalog, Model, ModelFeature, RegistrationSettings,
+    SimilarityRule, TrialReservation, User,
+)
 from app.db.session import build_engine
 from app.enterprise import EnterpriseService
 from app.main import create_app
@@ -118,6 +125,216 @@ class WorkflowTests(unittest.TestCase):
                 return response
             sleep(0.05)
         self.fail("轮询超时")
+
+    def test_public_registration_switch_captcha_and_ip_limits(self):
+        """核对开关权限与持久化，验证验证码错误、篡改、过期、重放、限流及错误响应脱敏。"""
+        status = "/api/v1/auth/registration-status"
+        switch = "/api/v1/admin/settings/registration"
+        captcha = "/api/v1/auth/registration-captcha"
+        register = "/api/v1/auth/register"
+        env = dict(self.env, STEP_PLATFORM_RUN_QUEUE_WORKERS="false",
+                   STEP_PLATFORM_REGISTRATION_MAX_ATTEMPTS="6", STEP_PLATFORM_CAPTCHA_MAX_ATTEMPTS="4")
+        password = "synthetic-registration-password"
+        body = {"username": "试用自助", "password": password, "captcha_token": "fake-key", "captcha_answer": "AAAAA"}
+        on = {"public_registration_enabled": True}
+        with patch.dict(os.environ, env), TestClient(create_app()) as client:
+            self.assertEqual(client.get(status).json(), {"public_registration_enabled": False})
+            url_secret = client.get(captcha, params={"captcha_answer": "non-public-example"})
+            self.assertEqual(url_secret.json(), {"error_code": "CREDENTIALS_IN_URL_FORBIDDEN"})
+            self.assertNotIn("non-public-example", url_secret.text)
+            self.assertEqual(client.post(register, json=body).status_code, 403)
+            self.assertEqual(client.get(captcha).status_code, 403)
+            self.assertEqual(client.patch(switch, json=on).status_code, 401)
+            for credentials in (self.members[0], self.trial):
+                self.assertEqual(client.patch(switch, auth=credentials, json=on).status_code, 403)
+            self.assertEqual(client.patch(switch, auth=self.admin, json={"public_registration_enabled": "true"}).status_code, 422)
+            for _ in range(2):
+                self.assertEqual(client.patch(switch, auth=self.admin, json=on).json(), on)
+            clock = [100]
+            client.app.state.registration_captcha = RegistrationCaptcha(10, 4, clock=lambda: clock[0])
+
+            def issue():
+                with patch("app.auth.captcha.secrets.choice", return_value="A"):
+                    response = client.get(captcha)
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                data = response.json()
+                self.assertIn("<svg", data["svg"])
+                self.assertNotIn("<text", data["svg"])
+                self.assertNotIn("AAAAA", data["svg"])
+                self.assertNotIn("answer", data)
+                return data["captcha_token"]
+
+            def post(token, answer):
+                return client.post(register, json={**body, "captcha_token": token, "captcha_answer": answer})
+
+            first = issue()
+            self.assertEqual(post(first, "WRONG").json(), {"error_code": "CAPTCHA_INVALID"})
+            self.assertEqual(post(first, "AAAAA").status_code, 422)
+            expired = issue()
+            clock[0] += 11
+            self.assertEqual(post(expired, "AAAAA").status_code, 422)
+            live = issue()
+            bad_signature = live[:-1] + ("0" if live[-1] != "0" else "1")
+            self.assertEqual(post(bad_signature, "AAAAA").status_code, 422)
+            accepted = post(live, "aaaaa")
+            self.assertEqual(accepted.status_code, 201, accepted.text)
+            self.assertEqual(accepted.json(), {"role": "TRIAL_USER", "trial_remaining": 5})
+            self.assertEqual(post(issue(), "AAAAA").json(), {"error_code": "REGISTRATION_INVALID"})
+            rejected = client.post(register, json=body, headers={"X-Forwarded-For": "192.0.2.55"})
+            self.assertEqual(rejected.status_code, 429)
+            self.assertEqual(client.get(captcha).status_code, 429)
+            invalid = client.post(register, json={**body, "role": "SYS_ADMIN", "password": "private"})
+            self.assertEqual(invalid.json(), {"error_code": "INVALID_REQUEST"})
+            self.assertNotIn(password, rejected.text + accepted.text + invalid.text)
+
+        with patch.dict(os.environ, env), TestClient(create_app()) as client:
+            self.assertEqual(client.get(status).json(), on)
+            off = {"public_registration_enabled": False}
+            self.assertEqual(client.patch(switch, auth=self.admin, json=off).json(), off)
+            self.assertEqual(client.post(register, json=body).status_code, 403)
+        with self.engine.connect() as connection:
+            row = connection.execute(select(User.role, User.is_trial, User.used_count, User.in_flight_count,
+                                            User.password_hash).where(User.username == body["username"])).one()
+            self.assertEqual(row[:4], ("TRIAL_USER", True, 0, 0))
+            self.assertTrue(row.password_hash.startswith("$argon2id$"))
+            actions = connection.execute(select(AuditLog.action, AuditLog.detail_json).where(
+                AuditLog.action.in_(("PUBLIC_REGISTRATION_ENABLED", "PUBLIC_REGISTRATION_DISABLED", "TRIAL_USER_REGISTERED")),
+            ).order_by(AuditLog.id)).all()
+            self.assertEqual(actions, [("PUBLIC_REGISTRATION_ENABLED", {}), ("TRIAL_USER_REGISTERED", {}),
+                                       ("PUBLIC_REGISTRATION_DISABLED", {})])
+
+    def test_new_trial_uses_five_compares_then_binds_invite(self):
+        """新账号通过真实 Worker 完成五次对比，升级企业后立即撤销旧令牌及试用身份。"""
+        with patch.dict(os.environ, self.env), TestClient(create_app()) as client:
+            self._rule(client, "全局试用规则", 1)
+            self.assertEqual(client.patch("/api/v1/admin/settings/registration", auth=self.admin,
+                                          json={"public_registration_enabled": True}).status_code, 200)
+            with patch("app.auth.captcha.secrets.choice", return_value="A"):
+                token = client.get("/api/v1/auth/registration-captcha").json()["captcha_token"]
+            credentials = {"username": "self-service-trial", "password": "local-trial-strong-password"}
+            joined = client.post("/api/v1/auth/register",
+                                 json={**credentials, "captcha_token": token, "captcha_answer": "AAAAA"})
+            self.assertEqual(joined.status_code, 201, joined.text)
+            login = client.post("/api/v1/auth/token", json=credentials).json()
+            self.assertEqual(login["role"], "TRIAL_USER")
+            headers = {"Authorization": "Bearer " + login["access_token"]}
+            files = {"file": ("fixture.step", _DEMO.read_bytes())}
+            for remaining in range(4, -1, -1):
+                queued = client.post("/api/v1/client/compare", headers=headers, files=files, data={"mode": "async"})
+                self.assertEqual(queued.status_code, 202, queued.text)
+                done = self._poll(client, queued.headers["Location"], headers=headers)
+                self.assertEqual(done.status_code, 200, done.text)
+                self.assertEqual(done.json()["trial_remaining"], remaining)
+            sixth = client.post("/api/v1/client/compare", headers=headers, files=files, data={"mode": "async"})
+            self.assertEqual(sixth.status_code, 403, sixth.text)
+            self.assertEqual(sixth.json()["error_code"], "TRIAL_QUOTA_EXCEEDED")
+
+            invite = {"enterprise_id": self.teams[0], "code": "synthetic-invite-009", "max_uses": 1,
+                      "expires_at": "2099-01-01T00:00:00Z"}
+            self.assertEqual(client.post("/api/v1/admin/invite-codes", auth=self.admin, json=invite).status_code, 200)
+            self.assertEqual(client.post("/api/v1/auth/bind-invite", headers=headers,
+                                         json={"code": invite["code"]}).json(), {"enterprise_id": self.teams[0]})
+            self.assertEqual(client.get("/api/v1/models", headers=headers).status_code, 401)
+            upgraded = client.post("/api/v1/auth/token", json=credentials).json()
+            self.assertEqual((upgraded["role"], upgraded["enterprise_id"]), ("ENT_USER", self.teams[0]))
+            enterprise_headers = {"Authorization": "Bearer " + upgraded["access_token"]}
+            self.assertEqual(client.get("/api/v1/enterprise/models", headers=enterprise_headers).status_code, 200)
+            queued = client.post("/api/v1/client/compare", headers=enterprise_headers, files=files, data={"mode": "async"})
+            self.assertEqual(queued.status_code, 202, queued.text)
+            done = self._poll(client, queued.headers["Location"], headers=enterprise_headers)
+            self.assertEqual(done.status_code, 200, done.text)
+            self.assertIsNone(done.json()["trial_remaining"])
+
+    def test_registration_rechecks_switch_before_committing(self):
+        """暂停在途注册的慢哈希并关闭开关，验证注册恢复后拒绝写入账号及审计。"""
+        switch = "/api/v1/admin/settings/registration"
+        env = dict(self.env, STEP_PLATFORM_RUN_QUEUE_WORKERS="false")
+        with patch.dict(os.environ, env), TestClient(create_app()) as client:
+            self.assertEqual(client.patch(switch, auth=self.admin, json={"public_registration_enabled": True}).status_code, 200)
+            with patch("app.auth.captcha.secrets.choice", return_value="A"):
+                token = client.get("/api/v1/auth/registration-captcha").json()["captcha_token"]
+            hasher = client.app.state.auth_service.password_hasher
+            hashing, resume = Event(), Event()
+
+            def blocked_hash(password):
+                hashing.set()
+                if not resume.wait(15):
+                    raise TimeoutError("等待测试关闭开关超时")
+                return hasher.hash(password)
+
+            substitute = SimpleNamespace(hash=blocked_hash, verify=hasher.verify)
+            body = {"username": "in-flight-registration", "password": "test-register-password",
+                    "captcha_token": token, "captcha_answer": "AAAAA"}
+            with patch.object(client.app.state.auth_service, "password_hasher", substitute), ThreadPoolExecutor(1) as pool:
+                pending = pool.submit(client.post, "/api/v1/auth/register", json=body)
+                try:
+                    self.assertTrue(hashing.wait(10))
+                    off = client.patch(switch, auth=self.admin, json={"public_registration_enabled": False})
+                    self.assertEqual(off.status_code, 200, off.text)
+                finally:
+                    resume.set()
+                self.assertEqual(pending.result(timeout=15).status_code, 403)
+        with self.engine.connect() as connection:
+            self.assertIsNone(connection.execute(select(User.id).where(User.username == body["username"])).scalar_one_or_none())
+            self.assertNotIn("TRIAL_USER_REGISTERED", connection.execute(select(AuditLog.action)).scalars().all())
+
+    def test_cli_init_admin_idempotent_promotes_and_redacts(self):
+        """通过实际 CLI 子进程验证建号、提升、密码版本更换、默认规则幂等和脱敏。"""
+        backend = _INI.parent
+        environment = dict(os.environ, **self.env, PYTHONPATH=str(backend), PYTHONIOENCODING="utf-8")
+
+        def cli(name, password, *flags):
+            response = subprocess.run(
+                [sys.executable, "-m", "app.cli", "init-admin", "--username", name, *flags],
+                env=dict(environment, STEP_PLATFORM_ADMIN_PASSWORD=password), cwd=backend,
+                capture_output=True, encoding="utf-8", timeout=30,
+            )
+            self.assertNotIn(password, response.stdout + response.stderr)
+            return response
+
+        env = dict(self.env, STEP_PLATFORM_RUN_QUEUE_WORKERS="false")
+        with patch.dict(os.environ, env), TestClient(create_app()) as client:
+            first = cli("new-root", "cli-fresh-password", "--activate-default-rule")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            repeated = cli("new-root", "cli-unused-password", "--activate-default-rule")
+            self.assertEqual(repeated.returncode, 0, repeated.stderr)
+            self.assertIn("已存在", repeated.stdout)
+            self.assertEqual(client.post("/api/v1/auth/token", json={
+                "username": "new-root", "password": "cli-fresh-password",
+            }).json()["role"], "SYS_ADMIN")
+            prior = client.post("/api/v1/auth/token", json={"username": self.trial[0], "password": self.trial[1]}).json()
+            lifted = cli(self.trial[0], "cli-promotion-password", "--activate-default-rule")
+            self.assertEqual(lifted.returncode, 0, lifted.stderr)
+            self.assertEqual(client.get("/api/v1/models", headers={"Authorization": "Bearer " + prior["access_token"]}).status_code, 401)
+            self.assertEqual(client.post("/api/v1/auth/token", json={
+                "username": self.trial[0], "password": self.trial[1],
+            }).status_code, 401)
+            self.assertEqual(client.post("/api/v1/auth/token", json={
+                "username": self.trial[0], "password": "cli-promotion-password",
+            }).json()["role"], "SYS_ADMIN")
+            mistaken = cli("new-root", "cli-fresh-password", "--password", "unknown-argument-marker")
+            self.assertEqual(mistaken.returncode, 2)
+            self.assertNotIn("unknown-argument-marker", mistaken.stderr)
+        with self.engine.connect() as connection:
+            self.assertEqual(connection.execute(select(func.count()).select_from(SimilarityRule).where(
+                SimilarityRule.is_active.is_(True), SimilarityRule.enterprise_id.is_(None),
+            )).scalar_one(), 1)
+            events = connection.execute(select(AuditLog.action, AuditLog.detail_json).where(
+                AuditLog.action.in_(("ADMIN_INITIALIZED", "RULE_ACTIVATED")),
+            )).all()
+            self.assertCountEqual(events, [("ADMIN_INITIALIZED", {}), ("ADMIN_INITIALIZED", {}), ("RULE_ACTIVATED", {})])
+
+    def test_registration_settings_migration_rolls_back(self):
+        """从当前版本回滚注册迁移再升级，确认账号保留，注册开关重新默认关闭。"""
+        migration = Config(str(_INI))
+        with self.engine.begin() as connection:
+            migration.attributes["connection"] = connection
+            command.downgrade(migration, "0003_compare_source")
+            self.assertIsNone(connection.exec_driver_sql("SELECT to_regclass('registration_settings')").scalar_one())
+            self.assertEqual(connection.execute(select(User.id).where(User.username == self.trial[0])).scalar_one(), self.trial_id)
+            command.upgrade(migration, "head")
+            self.assertFalse(connection.execute(select(RegistrationSettings.public_registration_enabled)).scalar_one())
 
     def test_admin_ledger_and_batch_review(self):
         """复测 int64 游标、五态筛选、批量冲突、直传审计及历史敏感详情的排除。"""

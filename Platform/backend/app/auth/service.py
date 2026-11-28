@@ -1,6 +1,6 @@
 """提供账号注册、密码鉴权和 auth_version 失效控制。
 
-职责边界：本服务只管理账号凭证与状态，不负责 JWT 请求依赖或企业业务授权。
+职责边界：管理账号凭证与状态，以及本地管理员初始化时的首份规则，不负责 JWT 请求依赖。
 依赖 SQLAlchemy Engine、Argon2id 和进程内成功缓存；数据库事务由本模块短事务完成。
 """
 
@@ -10,13 +10,16 @@ import hmac
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from sqlalchemy import case, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 
 from app.auth.cache import AuthCacheValue, AuthSuccessCache
 from app.auth.rate_limit import AuthRateLimiter
-from app.db.models import User
+from app.auth.registration import RegistrationDisabled, registration_enabled
+from app.compare.rule import ComparisonRule
+from app.db.models import AuditLog, User
+from app.repository.rules import ensure_default_global_rule
 
 
 class AuthenticationError(ValueError):
@@ -105,15 +108,61 @@ class AuthService:
 
     def register(self, username: str, password: str, *, is_trial: bool = True) -> AuthCacheValue:
         """创建账号并返回摘要；用户名冲突或密码不合要求时抛 AuthenticationError。"""
-        if not username or len(username) > 150 or not 8 <= len(password) <= 1024:
-            raise AuthenticationError("用户名不能为空且密码至少 8 位")
+        return self._register(username, password, is_trial=is_trial, public=False)
+
+    def register_public(self, username: str, password: str) -> AuthCacheValue:
+        """公开创建试用账号并同事务审计，返回身份摘要；开关关闭或凭证无效、重复时抛业务异常。"""
+        return self._register(username, password, is_trial=True, public=True)
+
+    def initialize_admin(self, username: str, password: str, *, rule: ComparisonRule | None = None) -> str:
+        """以运维提供的新密码创建或提升 username，可选初始化 rule。
+
+        返回创建、提升或已存在的结果。凭证非法抛 AuthenticationError，数据库异常向上传播。
+        """
+        _validate_account(username, password)
+        password_hash = self.password_hasher.hash(password)
+        with self.engine.begin() as connection:
+            if connection.dialect.name == "postgresql":
+                # 将并发的运维初始化串行化，账号、审计与可选规则随同一个事务提交。
+                connection.execute(select(func.pg_advisory_xact_lock(781_340_023)))
+            # 初始化只修改非键列，锁仍允许其他事务为审计外键取得键共享锁。
+            query = select(User.id, User.role).where(User.username == username).with_for_update(key_share=True)
+            existing = connection.execute(query).one_or_none()
+            result = "existing"
+            if existing is None:
+                try:
+                    with connection.begin_nested():
+                        user_id = _insert_user(connection, username, password_hash, "SYS_ADMIN", False).id
+                    result = "created"
+                except IntegrityError:
+                    # 公开注册可能刚抢先写入同名账号，保留外层事务并按提升路径更换密码。
+                    existing = connection.execute(query).one_or_none()
+                    if existing is None:
+                        raise
+            if existing is not None:
+                user_id = existing.id
+                if existing.role != "SYS_ADMIN":
+                    self._bump_auth_version(connection, user_id, password_hash=password_hash, role="SYS_ADMIN",
+                                            enterprise_id=None, is_trial=False, is_active=True,
+                                            failed_login_count=0, locked_until=None)
+                    result = "promoted"
+            if result != "existing":
+                _audit_account(connection, user_id, "ADMIN_INITIALIZED", actor_id=None)
+            if rule is not None:
+                ensure_default_global_rule(connection, user_id, rule)
+            return result
+
+    def _register(self, username, password, *, is_trial, public):
+        _validate_account(username, password)
         role = "TRIAL_USER" if is_trial else "ENT_USER"
         password_hash = self.password_hasher.hash(password)
         try:
             with self.engine.begin() as connection:
-                user = connection.execute(User.__table__.insert().values(
-                    username=username, password_hash=password_hash, role=role, is_trial=is_trial,
-                ).returning(*User.__table__.c)).one()
+                if public and not registration_enabled(connection, lock=True):
+                    raise RegistrationDisabled("公开注册已关闭")
+                user = _insert_user(connection, username, password_hash, role, is_trial)
+                if public:
+                    _audit_account(connection, user.id, "TRIAL_USER_REGISTERED", actor_id=user.id)
         except IntegrityError:
             raise AuthenticationError("用户名已存在") from None
         return self._value(user)
@@ -164,3 +213,24 @@ class AuthService:
         statement = update(User).where(User.id == user_id).values(**values, auth_version=User.auth_version + 1)
         if connection.execute(statement).rowcount != 1:
             raise AuthenticationError("账号不存在")
+
+
+def _validate_account(username, password):
+    if not username.strip() or len(username) > 150 or not username.isprintable() or not 8 <= len(password) <= 1024:
+        raise AuthenticationError("用户名与密码长度或格式无效")
+    try:
+        password.encode("utf-8")
+    except UnicodeError:
+        raise AuthenticationError("密码格式无效") from None
+
+
+def _insert_user(connection, username, password_hash, role, is_trial):
+    return connection.execute(User.__table__.insert().values(
+        username=username, password_hash=password_hash, role=role, is_trial=is_trial,
+    ).returning(*User.__table__.c)).one()
+
+
+def _audit_account(connection, user_id, action, *, actor_id):
+    connection.execute(AuditLog.__table__.insert().values(
+        actor_id=actor_id, action=action, target_type="user", target_id=user_id, detail_json={},
+    ))

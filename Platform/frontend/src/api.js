@@ -5,6 +5,8 @@ const int64Fields = new Set([
   "model_id", "rule_id", "storage_quota_mb", "target_id", "uploader_id",
 ]);
 const failures = {
+  CAPTCHA_INVALID: "验证码错误或已过期，请输入新的验证码。",
+  REGISTRATION_INVALID: "无法创建账号，请检查用户名与密码。",
   AUTH_REQUIRED: "请先登录。",
   INVALID_STEP_FILE: "无法解析此 STEP 文件。请确认文件可正常打开后重试。",
   FILE_TOO_LARGE: "文件超过服务端大小上限。",

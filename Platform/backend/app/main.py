@@ -15,6 +15,7 @@ from app.db.session import build_engine
 from app.http_security import RejectUrlCredentials, enable_log_redaction
 from app.api import build_api_router
 from app.auth.cache import AuthSuccessCache
+from app.auth.captcha import RegistrationCaptcha
 from app.auth.rate_limit import AuthRateLimiter
 from app.auth.service import AuthService
 from app.auth.tokens import TokenService
@@ -51,6 +52,9 @@ async def _lifespan(application: FastAPI):
         application.state.auth_service = None
         application.state.token_service = None
         application.state.invite_limiter = action_limiter(settings.invite_bind_max_attempts)
+        application.state.registration_limiter = action_limiter(settings.registration_max_attempts)
+        application.state.captcha_limiter = action_limiter(settings.captcha_max_attempts)
+        application.state.registration_captcha = RegistrationCaptcha(settings.captcha_ttl, settings.captcha_capacity)
         application.state.upload_limiter = action_limiter(settings.upload_max_attempts)
         if settings.auth_pepper is not None and settings.jwt_secret is not None:
             application.state.auth_service = AuthService(

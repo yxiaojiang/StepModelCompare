@@ -9,12 +9,12 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 _CREDENTIAL_KEY = re.compile(
     r"(?:(?:client|proxy)?authorization|(?:set)?cookie|.*(?:password|passwd|token|secret)"
-    r"|pass|pwd|passphrase|(?:x)?apikey|invitecode|session(?:id)?|credentials?)",
+    r"|pass|pwd|passphrase|(?:x)?apikey|invitecode|captchaanswer|session(?:id)?|credentials?)",
     re.IGNORECASE,
 )
 _LOG_CREDENTIAL = re.compile(
     r"(?i)(?:(?:password(?:[_ -]?hash)?|passwd|pwd|passphrase|token|secret|auth(?:orization)?|api[_ -]?key"
-    r"|invite[_ -]?code|cookie|session[_ -]?id)['\"]?\s*[:=]"
+    r"|invite[_ -]?code|captcha[_ -]?answer|cookie|session[_ -]?id)['\"]?\s*[:=]"
     r"|\b(?:bearer|basic)\s+\S|\b[\w+.-]+://[^\s/]+:[^\s/]+@)"
 )
 

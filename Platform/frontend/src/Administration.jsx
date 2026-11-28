@@ -4,10 +4,12 @@ import React, { useState } from "react";
 import { platformRequest } from "./api.js";
 import { ModelLedger } from "./ModelLedger.jsx";
 import { dateLabel, EnterpriseSelect, Pagination, useAction, useEnterprises, usePage } from "./PlatformControls.jsx";
+import { RegistrationSettings } from "./Registration.jsx";
 import { RulesPage } from "./RulesPage.jsx";
 
 const tabs = [
-  ["models", "模型与审核"], ["rules", "规则配置"], ["enterprises", "企业"], ["invites", "邀请码"], ["audit", "审计日志"],
+  ["models", "模型与审核"], ["rules", "规则配置"], ["enterprises", "企业"], ["invites", "邀请码"],
+  ["registration", "注册设置"], ["audit", "审计日志"],
 ];
 
 function Enterprises({ token, onExpired, onCreated }) {
@@ -153,6 +155,7 @@ export function Administration({ token, onExpired }) {
     {tab === "rules" && <RulesPage {...props} />}
     {tab === "enterprises" && <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />}
     {tab === "invites" && <Invites {...props} />}
+    {tab === "registration" && <RegistrationSettings token={token} onExpired={onExpired} />}
     {tab === "audit" && <AuditLogs {...props} />}
   </div>;
 }

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import case, func, select, update
 from sqlalchemy.engine import Connection, Engine
 
-from app.config import Settings
+from app.config import Settings, TRIAL_LIMIT
 from app.db.models import CompareJob, CompareResult, Enterprise, TrialReservation, User
 from app.repository.rules import active_rule_snapshot
 from app.repository.visibility import VisibilityUser, visible_candidate_query
@@ -79,7 +79,7 @@ def enqueue_compare(
             raise QuotaError("FORBIDDEN")
         if trial:
             changed = connection.execute(update(User).where(
-                *account, User.used_count + User.in_flight_count < 5,
+                *account, User.used_count + User.in_flight_count < TRIAL_LIMIT,
             ).values(in_flight_count=User.in_flight_count + 1)).rowcount
             if changed != 1:
                 raise QuotaError("TRIAL_QUOTA_EXCEEDED")

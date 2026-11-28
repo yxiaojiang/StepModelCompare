@@ -5,6 +5,7 @@ import { Administration, BindEnterprise } from "./Administration.jsx";
 import { login, pollJob, selectModel, uploadStep } from "./api.js";
 import { ModelLedger } from "./ModelLedger.jsx";
 import { navigationFor } from "./platform-forms.js";
+import { RegistrationForm } from "./Registration.jsx";
 import { Breakdown, Modal, Results } from "./results.jsx";
 import { Viewer } from "./Viewer.jsx";
 
@@ -30,6 +31,7 @@ function interval(ms, signal) {
 function SignIn({ onSession, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [registering, setRegistering] = useState(false);
   const pending = useRef(null);
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -52,13 +54,17 @@ function SignIn({ onSession, onClose }) {
     }
   }
 
-  return <Modal title="登录工作台" onClose={onClose}>
-    <form className="signin-form" onSubmit={submit}>
+  return <Modal title={registering ? "注册试用账号" : "登录工作台"} onClose={onClose}>
+    <nav className="admin-tabs auth-tabs" aria-label="账号操作">
+      <button type="button" aria-pressed={!registering} disabled={busy} onClick={() => setRegistering(false)}>账号登录</button>
+      <button type="button" aria-pressed={registering} disabled={busy} onClick={() => setRegistering(true)}>注册试用账号</button>
+    </nav>
+    {registering ? <RegistrationForm onLogin={() => setRegistering(false)} /> : <form className="signin-form" onSubmit={submit}>
       <label>用户名<input name="username" required maxLength={150} autoComplete="username" autoFocus /></label>
       <label>密码<input name="password" type="password" required maxLength={1024} autoComplete="current-password" /></label>
       {error && <p className="operation-error" role="alert">{error}</p>}
       <button className="primary-button" type="submit" disabled={busy}>{busy ? "正在登录…" : "登录"}</button>
-    </form>
+    </form>}
   </Modal>;
 }
 

@@ -19,6 +19,16 @@ class Base(DeclarativeBase):
     """持有 SQLAlchemy ORM 元数据，供应用会话与 Alembic 比对使用。"""
 
 
+class RegistrationSettings(Base):
+    """保存由迁移初始化的注册开关单例，供匿名注册事务和管理员设置共享。"""
+
+    __tablename__ = "registration_settings"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_registration_settings_singleton"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    public_registration_enabled: Mapped[bool] = mapped_column(server_default=false())
+
+
 class Enterprise(Base):
     """记录企业、存储配额及状态，作为租户外键的长期归属。"""
 

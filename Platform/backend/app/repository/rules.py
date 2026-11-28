@@ -43,29 +43,19 @@ def rule_record(row) -> dict:
 
 def save_rule(engine, actor_id: int, name: str, enterprise_id: int | None, rule: ComparisonRule) -> dict:
     """保存一份未生效模板版本及审计，返回配置记录。企业不存在抛 RuleUnavailable。"""
-    values = rule.model_dump(mode="json")
-    weights, thresholds, max_k = (values.pop(key) for key in ("weights", "thresholds", "max_refine_k"))
     with engine.begin() as connection:
         if enterprise_id is not None and connection.execute(select(Enterprise.id).where(
             Enterprise.id == enterprise_id,
         )).scalar_one_or_none() is None:
             raise RuleUnavailable("ENTERPRISE_NOT_FOUND")
-        row = connection.execute(SimilarityRule.__table__.insert().values(
-            scope="GLOBAL" if enterprise_id is None else "ENTERPRISE", enterprise_id=enterprise_id,
-            name=name, version=uuid4().hex, is_active=False, weights_json=weights, thresholds_json=thresholds,
-            missing_policy_json=values, max_refine_k=max_k, updated_by=actor_id,
-        ).returning(*SimilarityRule.__table__.c)).one()
-        _audit(connection, actor_id, row.id, "RULE_CREATED")
-        return rule_record(row)
+        return rule_record(_insert_rule(connection, actor_id, name, enterprise_id, rule))
 
 
 def activate_rule(engine, actor_id: int, rule_id: int) -> dict | None:
     """原子切换同一作用域的生效版本，返回规则；不存在返回 None，旧格式非法抛 RuleUnavailable。"""
     table = SimilarityRule
     with engine.begin() as connection:
-        if connection.dialect.name == "postgresql":
-            # 首次激活可能没有现有生效行可锁，因此用事务锁串行化低频激活动作。
-            connection.execute(select(func.pg_advisory_xact_lock(781_340_022)))
+        _lock_activation(connection)
         row = connection.execute(select(table).where(table.id == rule_id)).one_or_none()
         if row is None:
             return None
@@ -77,6 +67,36 @@ def activate_rule(engine, actor_id: int, rule_id: int) -> dict | None:
             connection.execute(update(table).where(table.id == rule_id).values(is_active=True))
             _audit(connection, actor_id, rule_id, "RULE_ACTIVATED")
         return dict(result, is_active=True)
+
+
+def ensure_default_global_rule(connection, actor_id: int, rule: ComparisonRule) -> bool:
+    """在调用方事务内初始化默认全局规则，已有生效全局规则返回 False，数据库错误向上传播。"""
+    _lock_activation(connection)
+    if connection.execute(select(SimilarityRule.id).where(
+        SimilarityRule.enterprise_id.is_(None), SimilarityRule.is_active.is_(True),
+    )).scalar_one_or_none() is not None:
+        return False
+    row = _insert_rule(connection, actor_id, "默认全局规则", None, rule, active=True)
+    _audit(connection, actor_id, row.id, "RULE_ACTIVATED")
+    return True
+
+
+def _lock_activation(connection):
+    if connection.dialect.name == "postgresql":
+        # 首次激活可能没有现有生效行可锁，因此用同一事务锁串行化所有激活动作。
+        connection.execute(select(func.pg_advisory_xact_lock(781_340_022)))
+
+
+def _insert_rule(connection, actor_id, name, enterprise_id, rule, *, active=False):
+    values = rule.model_dump(mode="json")
+    weights, thresholds, max_k = (values.pop(key) for key in ("weights", "thresholds", "max_refine_k"))
+    row = connection.execute(SimilarityRule.__table__.insert().values(
+        scope="GLOBAL" if enterprise_id is None else "ENTERPRISE", enterprise_id=enterprise_id,
+        name=name, version=uuid4().hex, is_active=active, weights_json=weights, thresholds_json=thresholds,
+        missing_policy_json=values, max_refine_k=max_k, updated_by=actor_id,
+    ).returning(*SimilarityRule.__table__.c)).one()
+    _audit(connection, actor_id, row.id, "RULE_CREATED")
+    return row
 
 
 def _audit(connection, actor_id, rule_id, action):

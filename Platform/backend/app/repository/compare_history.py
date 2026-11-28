@@ -4,6 +4,8 @@ from pathlib import Path
 
 from sqlalchemy import exists, func, select, update
 
+from app.config import TRIAL_LIMIT
+
 from app.db.models import CompareJob, CompareResult, Model, User
 from app.repository.visibility import apply_visibility_scope, visible_glb_query
 
@@ -26,7 +28,7 @@ def read_comparison(engine, actor, job_id: int, source: str) -> dict | None:
         if actor.role == "TRIAL_USER":
             used, in_flight = connection.execute(select(User.used_count, User.in_flight_count)
                                                   .where(User.id == actor.user_id)).one()
-            remaining = max(5 - used - in_flight, 0)
+            remaining = max(TRIAL_LIMIT - used - in_flight, 0)
         candidates = [_serialize(row) for row in rows if not row.needs_review]
         return dict(
             body, rule_version=job.rule_version_snapshot.get("version"),

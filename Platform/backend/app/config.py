@@ -9,6 +9,8 @@ from sqlalchemy.exc import ArgumentError
 
 from app.geometry_engine.step_input import ParseLimits
 
+TRIAL_LIMIT = 5
+
 
 class Settings(BaseSettings):
     """集中读取 STEP_PLATFORM_ 环境变量。实例创建时校验，凭证用 SecretStr 包装。"""
@@ -41,6 +43,10 @@ class Settings(BaseSettings):
     auth_rate_limit_max_attempts: PositiveInt = 5
     auth_rate_limit_capacity: int = Field(default=4096, ge=2)
     invite_bind_max_attempts: PositiveInt = 5
+    registration_max_attempts: PositiveInt = 5
+    captcha_max_attempts: PositiveInt = 20
+    captcha_ttl: int = Field(default=120, gt=0, le=600)
+    captcha_capacity: int = Field(default=1024, gt=0, le=16384)
     upload_max_attempts: PositiveInt = 30
     jwt_ttl: PositiveInt = 3600
     model_vault: str | None = None
