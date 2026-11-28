@@ -89,3 +89,10 @@
 9. **CRDocs 代码审查闭环与分支合并门禁**：
    - 每个独立阶段或核心模块完成后，执行者必须按 `CRDocs/README.md` 将改动、验证命令与未验证边界写入 `CRDocs/IMPLEMENTATION.md`，把 `CRDocs/STATUS.md` 置为 `READY_FOR_REVIEW`，交由独立审核者审查；
    - 执行者严禁自行写入 `APPROVED`；存在 P0/P1 阻断问题时必须整改复审，直至独立审核通过（`APPROVED`）后再进入下一阶段或合并回主干分支。
+
+## 8. 常用开发验证与构建面板契约 (Tools)
+
+| 用户指令关键词 | 执行脚本路径 | 行为规范与说明 |
+| :--- | :--- | :--- |
+| **“打开构建面板”** | `Tools/BuildPanel.bat` | 启动本地回环网页构建控制台，可视化运行 `Platform/backend` 语法检查、pytest 测试与 Alembic 迁移状态检查（不触碰冻结的 `Demo/` 目录）。 |
+| **“打开部署面板”** | `deploy.bat` | 启动本地回环网页一键部署面板（`Tools/Scripts/DeployPanelServer.py`），将虚拟环境、前端产物、模型仓库与运行日志统一部署并启停于 `Deploy/`（已加入 `.gitignore`）。 |
