@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>风格 A1（精修定稿版）· Apple Liquid Glass — STEP 模型相似度平台</title>
+  <!-- 苹果风格跨平台字体：Mac 走原生 SF Pro / 苹方，Windows 走 Inter + Noto Sans SC（彻底替代微软雅黑） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================
+       风格 A1 精修定稿：Apple Liquid Glass v2
+       1. 苹果级字体系统（SF Pro / PingFang SC / Inter / Noto Sans SC）
+       2. 100% 缩放即享 120% 舒展呼吸比例（16px 正文 / 46px 控件 / 1500px 宽画布）
+       3. 液态玻璃滑动 Tab 胶囊 + 弹性弹窗菜单 + 卡片交错动效
+       4. 全套液态玻璃风格化菜单栏（账户下拉菜单 / 自定义 Select / 特征浮层）
+       ========================================== */
+    :root {
+      --text-primary: #14171f;
+      --text-secondary: #3f4758;
+      --text-tertiary: #647087;
+      --accent: #0071e3;
+      --accent-2: #5856d6;
+      --glass-bg: rgba(255, 255, 255, 0.58);
+      --glass-bg-menu: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.84);
+      --glass-shadow:
+        0 18px 46px -14px rgba(31, 45, 86, 0.15),
+        0 3px 10px rgba(15, 23, 42, 0.05),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.50);
+      --menu-shadow:
+        0 24px 60px -12px rgba(15, 23, 42, 0.22),
+        0 4px 14px rgba(15, 23, 42, 0.08),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+      --radius-2xl: 28px;
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --font-sans: "SF Pro Display", "SF Pro Text", "PingFang SC", "Inter", "Noto Sans SC",
+        -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --ease-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+      --ease-smooth: cubic-bezier(0.25, 0.1, 0.25, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      font-size: 16px;
+      scroll-padding-top: 104px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      font-size: 16px;
+      line-height: 1.55;
+      letter-spacing: 0.005em;
+      color: var(--text-primary);
+      background: #e9eff8;
+      overflow-x: hidden;
+    }
+
+    /* 极光弥散光场 */
+    .ambient-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      pointer-events: none;
+      background: linear-gradient(145deg, #edf3ff 0%, #f3effe 48%, #e5f6f3 100%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(84px);
+      opacity: 0.75;
+      animation: floatOrb 20s ease-in-out infinite alternate;
+    }
+
+    .orb-1 { width: 620px; height: 620px; top: -210px; left: -120px; background: radial-gradient(circle, #93c5fd, #60a5fa 60%, transparent); }
+    .orb-2 { width: 560px; height: 560px; top: -150px; right: -90px; background: radial-gradient(circle, #c4b5fd, #a78bfa 55%, transparent); animation-delay: -6s; }
+    .orb-3 { width: 520px; height: 520px; bottom: -180px; left: 32%; background: radial-gradient(circle, #6ee7b7, #5eead4 55%, transparent); animation-delay: -11s; }
+
+    @keyframes floatOrb {
+      0%   { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, 26px) scale(1.08); }
+    }
+
+    @keyframes panelEnter {
+      from { opacity: 0; transform: translateY(10px) scale(0.992); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    :focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+    button, input, select { font: inherit; }
+
+    /* ==========================================
+       悬浮液态玻璃顶栏（76px 舒展比例）
+       ========================================== */
+    .topbar-wrap {
+      position: sticky;
+      top: 16px;
+      z-index: 40;
+      max-width: 1500px;
+      margin: 16px auto 0;
+      padding: 0 32px;
+    }
+
+    .topbar {
+      height: 76px;
+      padding: 0 24px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.64);
+      backdrop-filter: blur(30px) saturate(210%);
+      -webkit-backdrop-filter: blur(30px) saturate(210%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #38bdf8 0%, #0071e3 55%, #5856d6 100%);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 20px rgba(0, 113, 227, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    /* 顶部分段控制器 + 真实滑动液态胶囊 */
+    .segmented {
+      position: relative;
+      display: inline-flex;
+      padding: 5px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 23, 42, 0.065);
+      box-shadow: inset 0 1.5px 3px rgba(15, 23, 42, 0.08);
+      gap: 4px;
+    }
+
+    .seg-thumb {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      height: calc(100% - 10px);
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow:
+        0 6px 18px rgba(15, 23, 42, 0.12),
+        0 1px 2px rgba(15, 23, 42, 0.06),
+        inset 0 1.5px 0 #ffffff;
+      transition: transform 0.38s var(--ease-spring), width 0.38s var(--ease-spring);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .segmented button {
+      position: relative;
+      z-index: 1;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 9px 26px;
+      border-radius: var(--radius-pill);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.22s var(--ease-smooth);
+    }
+
+    .segmented button:hover { color: var(--text-primary); }
+    .segmented button[aria-selected="true"] { color: var(--text-primary); }
+
+    .segmented button[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 28px;
+      inset-block-end: 3px;
+      border-block-end: 2.5px solid var(--accent);
+      border-radius: 2px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 15px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
+    }
+
+    /* 账户菜单触发按钮（支持 Liquid Glass 弹窗菜单） */
+    .avatar-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 15px 5px 6px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.76);
+      color: var(--text-primary);
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), inset 0 1px 0 #fff;
+      transition: all 0.22s var(--ease-spring);
+    }
+
+    .avatar-trigger:hover,
+    .avatar-trigger[aria-expanded="true"] {
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 8px 22px rgba(0, 113, 227, 0.14), inset 0 1px 0 #fff;
+      transform: translateY(-1px);
+    }
+
+    .avatar-trigger .chevron {
+      transition: transform 0.26s var(--ease-spring);
+      color: var(--text-tertiary);
+    }
+
+    .avatar-trigger[aria-expanded="true"] .chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .avatar-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #34d399, #0071e3);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 3px 10px rgba(0, 113, 227, 0.28);
+    }
+
+    /* ==========================================
+       液态玻璃悬浮账户菜单（Modern Popover + Anchor + @starting-style）
+       ========================================== */
+    .liquid-menu-popover {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      overflow: visible;
+    }
+
+    @supports (position-area: block-end) {
+      .liquid-menu-popover {
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        inset: auto;
+        margin-block-start: 10px;
+      }
+    }
+
+    @supports not (position-area: block-end) {
+      .liquid-menu-popover {
+        position: fixed;
+        inset: auto;
+      }
+    }
+
+    .liquid-menu-surface {
+      width: 280px;
+      padding: 10px;
+      border-radius: 22px;
+      background: var(--glass-bg-menu);
+      backdrop-filter: blur(32px) saturate(220%);
+      -webkit-backdrop-filter: blur(32px) saturate(220%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: var(--menu-shadow);
+    }
+
+    .menu-profile {
+      padding: 10px 12px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .menu-profile-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .menu-profile-role {
+      font-size: 12.5px;
+      color: var(--text-tertiary);
+    }
+
+    .liquid-menu-surface hr {
+      border: 0;
+      border-top: 1px solid rgba(15, 23, 42, 0.08);
+      margin: 6px 8px;
+    }
+
+    [focusgroup~="menu"] > button {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: var(--text-primary);
+      padding: 10px 12px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.16s var(--ease-smooth), color 0.16s, transform 0.14s;
+    }
+
+    [focusgroup~="menu"] > button:hover,
+    [focusgroup~="menu"] > button:focus-visible {
+      background: linear-gradient(135deg, rgba(0, 113, 227, 0.13), rgba(88, 86, 214, 0.11));
+      color: #0055b3;
+    }
+
+    [focusgroup~="menu"] > button.is-danger {
+      color: #c81e1e;
+    }
+
+    [focusgroup~="menu"] > button.is-danger:hover {
+      background: rgba(239, 68, 68, 0.12);
+      color: #b91c1c;
+    }
+
+    [focusgroup~="menu"] .hint {
+      margin-inline-start: auto;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-tertiary);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .liquid-menu-popover {
+        opacity: 0;
+        translate: 0 -8px;
+        scale: 0.96;
+        transition: opacity, translate, scale, display, overlay;
+        transition-duration: 0.18s;
+        transition-timing-function: var(--ease-spring);
+        transition-behavior: allow-discrete;
+      }
+      .liquid-menu-popover:popover-open {
+        opacity: 1;
+        translate: 0 0;
+        scale: 1;
+        transition-duration: 0.22s;
+        @starting-style {
+          opacity: 0;
+          translate: 0 -8px;
+          scale: 0.96;
+        }
+      }
+    }
+
+    /* ==========================================
+       主容器与二级液态滑动胶囊导航
+       ========================================== */
+    .shell {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 28px 32px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+
+    .view-animate {
+      animation: panelEnter 0.34s var(--ease-spring) both;
+    }
+
+    .subnav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .subnav {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 6px;
+      border-radius: var(--radius-pill);
+      background: var(--glass-bg);
+      backdrop-filter: blur(26px) saturate(200%);
+      -webkit-backdrop-filter: blur(26px) saturate(200%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .subnav-thumb {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      height: calc(100% - 12px);
+      border-radius: var(--radius-pill);
+      background: linear-gradient(135deg, rgba(0, 113, 227, 0.17), rgba(88, 86, 214, 0.15));
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 4px 14px rgba(0, 113, 227, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      transition: transform 0.36s var(--ease-spring), width 0.36s var(--ease-spring);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .subnav button {
+      position: relative;
+      z-index: 1;
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 10px 20px;
+      border-radius: var(--radius-pill);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: color 0.2s var(--ease-smooth);
+    }
+
+    .subnav button:hover { color: var(--text-primary); }
+    .subnav button[aria-selected="true"] { color: #0055b3; }
+
+    .subnav button[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 22px;
+      inset-block-end: 3px;
+      border-block-end: 2.5px solid var(--accent);
+      border-radius: 2px;
+    }
+
+    .badge-num {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 3px 8px rgba(234, 88, 12, 0.32);
+    }
+
+    /* ==========================================
+       Bento 指标卡（舒展大气比例）
+       ========================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .glass-card {
+      position: relative;
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(210%);
+      -webkit-backdrop-filter: blur(28px) saturate(210%);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-2xl);
+      box-shadow: var(--glass-shadow);
+      overflow: hidden;
+    }
+
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 8% auto 8%;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.98), transparent);
+      pointer-events: none;
+    }
+
+    .kpi-card {
+      padding: 24px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      transition: transform 0.28s var(--ease-spring), background 0.24s;
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .kpi-label { font-size: 14px; font-weight: 600; color: var(--text-tertiary); }
+    .kpi-val {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      margin: 6px 0;
+      background: linear-gradient(135deg, #0f172a, #334155);
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+    .kpi-sub { font-size: 13.5px; color: var(--text-secondary); }
+
+    .ring-wrap {
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+    }
+
+    /* ==========================================
+       主功能玻璃卡片（28px 32px 宽松内边距 + 46px 控件）
+       ========================================== */
+    .section-card { padding: 28px 32px; }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .card-sub {
+      margin: 5px 0 0;
+      font-size: 14.5px;
+      color: var(--text-tertiary);
+    }
+
+    .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .field label { font-size: 13.5px; font-weight: 600; color: var(--text-secondary); }
+
+    .input, .apple-select {
+      height: 46px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(15, 23, 42, 0.11);
+      background: rgba(255, 255, 255, 0.76);
+      color: var(--text-primary);
+      font-size: 15px;
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+      transition: all 0.2s var(--ease-spring);
+    }
+
+    .input:hover, .apple-select:hover {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: rgba(15, 23, 42, 0.18);
+    }
+
+    .input:focus, .apple-select:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.16);
+    }
+
+    /* 渐进增强液态玻璃原生 Select 菜单 */
+    @supports (appearance: base-select) {
+      .apple-select, .apple-select::picker(select) { appearance: base-select; }
+      .apple-select {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        min-inline-size: 170px;
+        cursor: pointer;
+      }
+      .apple-select::picker(select) {
+        background: rgba(255, 255, 255, 0.86);
+        backdrop-filter: blur(28px) saturate(220%);
+        border: 1px solid rgba(255, 255, 255, 0.95);
+        border-radius: 18px;
+        padding: 6px;
+        box-shadow: var(--menu-shadow);
+      }
+      .apple-select option {
+        padding: 10px 14px;
+        border-radius: 11px;
+        font-size: 14.5px;
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      .apple-select option:hover {
+        background: rgba(0, 113, 227, 0.12);
+        color: #0055b3;
+      }
+    }
+
+    /* 按钮系统（46px 舒展触控高度） */
+    .btn {
+      height: 46px;
+      padding: 0 22px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.80);
+      color: var(--text-primary);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), inset 0 1px 0 #fff;
+      transition: all 0.22s var(--ease-spring);
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1.5px);
+      background: #ffffff;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.10), inset 0 1px 0 #fff;
+    }
+
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-liquid {
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: linear-gradient(180deg, #2b95ff 0%, #0071e3 55%, #005bc4 100%);
+      color: #ffffff;
+      box-shadow:
+        0 10px 26px -6px rgba(0, 113, 227, 0.52),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.58);
+    }
+
+    .btn-liquid:hover:not(:disabled) {
+      background: linear-gradient(180deg, #3da0ff 0%, #0a7bf0 55%, #0062d4 100%);
+      box-shadow: 0 12px 30px -4px rgba(0, 113, 227, 0.60), inset 0 1.5px 0 rgba(255, 255, 255, 0.70);
+    }
+
+    .upload-row {
+      display: grid;
+      grid-template-columns: 250px 1fr auto;
+      gap: 18px;
+      align-items: end;
+    }
+
+    .dropzone {
+      position: relative;
+      height: 46px;
+      padding: 0 18px;
+      border-radius: var(--radius-md);
+      border: 1.5px dashed rgba(0, 113, 227, 0.40);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(0, 113, 227, 0.06));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.22s var(--ease-spring);
+    }
+
+    .dropzone:hover { border-color: var(--accent); background: rgba(255, 255, 255, 0.92); }
+    .dropzone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(140px, 1fr)) auto;
+      gap: 16px;
+      align-items: end;
+      padding-bottom: 22px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+    }
+
+    .review-bar {
+      margin: 20px 0 22px;
+      padding: 15px 20px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.90);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* ==========================================
+       宽松舒适的液态玻璃数据表
+       ========================================== */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(620px, 72vh);
+      container-type: inline-size;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.66);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: left;
+      --label-2: "模型名称"; --label-3: "所属企业"; --label-4: "状态";
+      --label-5: "MD5"; --label-6: "上传 / 入库"; --label-7: "上传人";
+      --label-8: "特征摘要"; --label-9: "命中"; --label-10: "诊断";
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: rgba(248, 250, 255, 0.90);
+      backdrop-filter: blur(16px);
+    }
+
+    th {
+      padding: 15px 18px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 17px 18px;
+      font-size: 15px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.055);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr { transition: background 0.18s var(--ease-smooth); }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.78); }
+    tbody tr.is-selected { background: rgba(0, 113, 227, 0.10); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      white-space: nowrap;
+    }
+    .badge-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .badge-approved { background: rgba(16, 185, 129, 0.14); color: #047857; }
+    .badge-pending  { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+    .badge-indexing { background: rgba(0, 113, 227, 0.14); color: #0055b3; }
+    .badge-failed   { background: rgba(239, 68, 68, 0.14); color: #b91c1c; }
+    .badge-rejected { background: rgba(100, 116, 139, 0.15); color: #475569; }
+
+    .md5-btn {
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      background: rgba(255, 255, 255, 0.80);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.18s var(--ease-spring);
+    }
+    .md5-btn:hover { background: rgba(0, 113, 227, 0.12); color: var(--accent); transform: translateY(-1px); }
+
+    .feature-details summary {
+      cursor: pointer;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      transition: all 0.18s;
+    }
+    .feature-details summary::-webkit-details-marker { display: none; }
+    .feature-details[open] summary { background: rgba(0, 113, 227, 0.12); color: var(--accent); }
+    .feature-pop {
+      margin-top: 10px;
+      padding: 12px 15px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid #ffffff;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.10);
+      font-size: 13.5px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 14px;
+      min-width: 230px;
+      animation: panelEnter 0.22s var(--ease-spring) both;
+    }
+
+    @container (width < 820px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tbody tr { margin: 14px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,0.82); }
+      td { padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; }
+      td:nth-child(2)::before { content: var(--label-2); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(3)::before { content: var(--label-3); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(4)::before { content: var(--label-4); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(5)::before { content: var(--label-5); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(6)::before { content: var(--label-6); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(7)::before { content: var(--label-7); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(8)::before { content: var(--label-8); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(9)::before { content: var(--label-9); color: var(--text-tertiary); font-size: 13.5px; }
+      td:nth-child(10)::before { content: var(--label-10); color: var(--text-tertiary); font-size: 13.5px; }
+    }
+
+    /* 其他二级 Tab 的液态玻璃预览卡片 */
+    .sub-placeholder-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .mini-glass {
+      padding: 22px 24px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .boundary-banner {
+      padding: 16px 22px;
+      border-radius: 20px;
+      background: rgba(255, 247, 237, 0.82);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(251, 146, 60, 0.38);
+      color: #9a3412;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toast {
+      position: fixed; right: 28px; bottom: 28px; z-index: 60;
+      padding: 13px 22px; border-radius: var(--radius-pill);
+      background: rgba(20, 23, 31, 0.88); backdrop-filter: blur(18px);
+      color: #fff; font-size: 14.5px; font-weight: 500;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28);
+      opacity: 0; transform: translateY(10px) scale(0.96); pointer-events: none;
+      transition: all 0.26s var(--ease-spring);
+    }
+    .toast.show { opacity: 1; transform: translateY(0) scale(1); }
+
+    @media (max-width: 1120px) {
+      .kpi-grid, .sub-placeholder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .upload-row, .filter-grid { grid-template-columns: 1fr; }
+      .live-pill { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .orb, .view-animate, .feature-pop { animation: none !important; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- 悬浮液态玻璃顶栏 -->
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <a class="brand" href="#top">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"></path>
+          </svg>
+        </span>
+        <span class="brand-title">STEP 模型相似度平台</span>
+      </a>
+
+      <!-- 带液态滑动胶囊的主模式分段控制器 -->
+      <div class="segmented" id="mode-segmented" role="tablist" aria-label="主工作模式切换">
+        <span class="seg-thumb" id="mode-thumb" aria-hidden="true"></span>
+        <button type="button" id="mode-wb" role="tab" aria-selected="false">三维对比工作台</button>
+        <button type="button" id="mode-admin" role="tab" aria-selected="true">管理后台</button>
+      </div>
+
+      <div class="topbar-right">
+        <span class="live-pill"><span class="live-dot" aria-hidden="true"></span>OCCT 8.0 · 在线</span>
+
+        <!-- 液态玻璃账户菜单触发器（Popover Command Invoker） -->
+        <button
+          type="button"
+          id="account-trigger"
+          class="avatar-trigger"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          commandfor="account-menu"
+          command="toggle-popover"
+        >
+          <span class="avatar-circle" aria-hidden="true">管</span>
+          <span>admin</span>
+          <svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+
+        <!-- 液态玻璃悬浮账户菜单（紧跟触发器，符合现代 Web 规范） -->
+        <div id="account-menu" popover="auto" class="liquid-menu-popover">
+          <div class="liquid-menu-surface" focusgroup="menu nomemory" aria-labelledby="account-trigger">
+            <div class="menu-profile">
+              <span class="avatar-circle" style="width:40px;height:40px;font-size:15px;" aria-hidden="true">管</span>
+              <div>
+                <div class="menu-profile-name">admin</div>
+                <div class="menu-profile-role">系统管理员 · 全企业隔离视图</div>
+              </div>
+            </div>
+            <hr />
+            <button type="button" data-menu-action="profile">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              账户信息与权限
+              <span class="hint" aria-hidden="true">⌘,</span>
+            </button>
+            <button type="button" data-menu-action="password">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              修改登录密码
+            </button>
+            <button type="button" data-menu-action="sdk">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+              客户端双 API 令牌
+            </button>
+            <hr />
+            <button type="button" class="is-danger" data-menu-action="logout">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+              退出当前账号
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <main class="shell" id="top">
+    <!-- ==================== 视图 1：管理后台 ==================== -->
+    <div id="panel-admin" class="view-animate" role="tabpanel" aria-labelledby="mode-admin">
+      <div style="display:flex;flex-direction:column;gap:26px;">
+        <!-- 二级液态滑动胶囊栏 -->
+        <div class="subnav-row">
+          <div class="subnav" id="subnav" role="tablist" aria-label="管理后台模块">
+            <span class="subnav-thumb" id="subnav-thumb" aria-hidden="true"></span>
+            <button type="button" role="tab" aria-selected="true" data-sub="models">
+              模型与审核 <span class="badge-num" id="pill-pending">2</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-sub="rules">规则配置</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="enterprises">企业</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="invites">邀请码</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="register">注册设置</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="audit">审计日志</button>
+          </div>
+          <span class="live-pill">特征版本 <strong style="color:var(--text-primary);">v1.0.0</strong> · 多企业隔离</span>
+        </div>
+
+        <!-- 子面板 A：模型与审核（主业务视图） -->
+        <div id="subpanel-models" class="view-animate" style="display:flex;flex-direction:column;gap:26px;">
+          <!-- Bento KPI -->
+          <section class="kpi-grid" aria-label="关键指标概览">
+            <article class="glass-card kpi-card">
+              <div>
+                <div class="kpi-label">模型台账总量</div>
+                <div class="kpi-val" id="kpi-total">7</div>
+                <div class="kpi-sub">覆盖 3 家活跃企业</div>
+              </div>
+              <div class="ring-wrap" aria-hidden="true">
+                <svg width="40" height="40" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(0,113,227,0.16)" stroke-width="3.5" />
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#0071e3" stroke-width="3.5" stroke-dasharray="68 88" stroke-linecap="round" transform="rotate(-90 18 18)" />
+                </svg>
+              </div>
+            </article>
+            <article class="glass-card kpi-card">
+              <div>
+                <div class="kpi-label">待人工审核</div>
+                <div class="kpi-val" id="kpi-pending" style="background:linear-gradient(135deg,#d97706,#ea580c);-webkit-background-clip:text;">2</div>
+                <div class="kpi-sub">确认后自动入库索引</div>
+              </div>
+              <div class="ring-wrap" aria-hidden="true">
+                <svg width="40" height="40" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(234,88,12,0.16)" stroke-width="3.5" />
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#ea580c" stroke-width="3.5" stroke-dasharray="28 88" stroke-linecap="round" transform="rotate(-90 18 18)" />
+                </svg>
+              </div>
+            </article>
+            <article class="glass-card kpi-card">
+              <div>
+                <div class="kpi-label">已入库可检索</div>
+                <div class="kpi-val" id="kpi-approved" style="background:linear-gradient(135deg,#059669,#10b981);-webkit-background-clip:text;">3</div>
+                <div class="kpi-sub">GLB 与特征提取就绪</div>
+              </div>
+              <div class="ring-wrap" aria-hidden="true">
+                <svg width="40" height="40" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(16,185,129,0.16)" stroke-width="3.5" />
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="#10b981" stroke-width="3.5" stroke-dasharray="56 88" stroke-linecap="round" transform="rotate(-90 18 18)" />
+                </svg>
+              </div>
+            </article>
+            <article class="glass-card kpi-card">
+              <div>
+                <div class="kpi-label">累计检索命中</div>
+                <div class="kpi-val">18</div>
+                <div class="kpi-sub">平均匹配耗时 1.4s</div>
+              </div>
+              <div class="ring-wrap" aria-hidden="true">
+                <svg width="40" height="26" viewBox="0 0 36 24" fill="none">
+                  <path d="M2 20L10 13L17 16L25 6L34 3" stroke="#5856d6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+            </article>
+          </section>
+
+          <!-- 管理员直传 -->
+          <section class="glass-card section-card" aria-labelledby="up-h">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="up-h">管理员直传</h2>
+                <p class="card-sub">批量导入 .stp / .step 模型，自动完成毫米统一与 OCCT 几何特征提取</p>
+              </div>
+            </div>
+            <form class="upload-row" id="upload-form">
+              <div class="field">
+                <label for="up-ent">入库企业</label>
+                <select id="up-ent" class="apple-select" required>
+                  <option value="一叶知秋" selected>一叶知秋</option>
+                  <option value="精工智造">精工智造</option>
+                  <option value="华东精密模具">华东精密模具</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="up-file">STEP 文件</label>
+                <div class="dropzone">
+                  <input id="up-file" type="file" accept=".stp,.step" multiple />
+                  <span id="up-label" style="font-size:15px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">拖拽 .stp / .step 到此处，或点击浏览文件</span>
+                  <span style="font-size:13px;font-weight:700;color:var(--accent);flex-shrink:0;">支持多选</span>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-liquid">上传并进入索引</button>
+            </form>
+          </section>
+
+          <!-- 模型台账与审核 -->
+          <section class="glass-card section-card" aria-labelledby="ledger-h">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="ledger-h">模型台账与审核</h2>
+                <p class="card-sub">勾选「待审核」模型可批量通过进入索引或驳回；点击 MD5 一键复制</p>
+              </div>
+              <button type="button" class="btn" id="btn-refresh" style="height:42px;padding:0 18px;">刷新台账</button>
+            </div>
+
+            <form class="filter-grid" id="filter-form">
+              <div class="field">
+                <label for="f-status">状态</label>
+                <select id="f-status" class="apple-select">
+                  <option value="">全部状态</option>
+                  <option value="PENDING">待审核</option>
+                  <option value="INDEXING">索引中</option>
+                  <option value="APPROVED">已入库</option>
+                  <option value="PARSE_FAILED">解析失败</option>
+                  <option value="REJECTED">已驳回</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-ent">所属企业</label>
+                <select id="f-ent" class="apple-select">
+                  <option value="">全部企业</option>
+                  <option value="一叶知秋">一叶知秋</option>
+                  <option value="精工智造">精工智造</option>
+                  <option value="华东精密模具">华东精密模具</option>
+                </select>
+              </div>
+              <div class="field"><label for="f-name">模型名称</label><input id="f-name" class="input" placeholder="如 PLATE-001" /></div>
+              <div class="field"><label for="f-md5">MD5</label><input id="f-md5" class="input" placeholder="哈希前缀" /></div>
+              <div class="field"><label for="f-up">上传人编号</label><input id="f-up" class="input" placeholder="cs2 / #5" /></div>
+              <button type="submit" class="btn">筛选</button>
+            </form>
+
+            <div class="review-bar">
+              <form id="review-form" style="display:flex;align-items:center;flex-wrap:wrap;gap:16px;">
+                <label for="rev-act" style="font-size:14px;font-weight:600;color:var(--text-secondary);">审核决定</label>
+                <select id="rev-act" class="apple-select" style="height:42px;">
+                  <option value="approve">通过并进入索引</option>
+                  <option value="reject">驳回</option>
+                </select>
+                <label id="demo-wrap" style="display:inline-flex;align-items:center;gap:8px;font-size:14.5px;cursor:pointer;">
+                  <input type="checkbox" style="accent-color:var(--accent);width:18px;height:18px;" /> 设为公开演示模型
+                </label>
+                <input id="rev-reason" class="input" style="height:42px;width:240px;display:none;" placeholder="输入驳回原因…" />
+                <button type="submit" class="btn btn-liquid" id="btn-rev" style="height:42px;" disabled>提交审核（0 件）</button>
+              </form>
+              <span id="sel-live" role="status" aria-atomic="true" style="font-size:14px;color:var(--text-tertiary);">当前未勾选待审核模型</span>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="ledger-h" class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:48px;"><input type="checkbox" id="sel-all" aria-label="全选待审核模型" style="width:18px;height:18px;accent-color:var(--accent);" /></th>
+                    <th>模型名称</th><th>所属企业</th><th>状态</th><th>MD5</th>
+                    <th>上传 / 入库日期</th><th>上传人</th><th>特征摘要</th><th>命中次数</th><th>诊断</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- 子面板 B：切换其他管理 Tab 时的平滑动效预览面板 -->
+        <section id="subpanel-other" class="glass-card section-card view-animate" hidden>
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="other-title">规则配置</h2>
+              <p class="card-sub" id="other-desc">液态玻璃子模块视图 — 切换 Tab 时的平滑过渡与统一视觉语言</p>
+            </div>
+            <button type="button" class="btn btn-liquid" id="btn-back-models">返回「模型与审核」</button>
+          </div>
+          <div class="sub-placeholder-grid" id="other-cards"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== 视图 2：三维对比工作台 ==================== -->
+    <div id="panel-wb" class="view-animate" role="tabpanel" aria-labelledby="mode-wb" hidden>
+      <div style="display:flex;flex-direction:column;gap:24px;">
+        <div class="boundary-banner" role="note">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <div>
+            <strong>工程边界提示：</strong>相似度分数仅用于检索、排序和差异辅助检查，不能单独等同于工程替代放行结论；最终采用须由工程负责人确认。
+          </div>
+        </div>
+        <section class="glass-card section-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">三维叠加检查视口（Liquid Glass 舒展透光视窗）</h2>
+              <p class="card-sub">PLATE-001 vs 查询件 · 综合相似度 94.6% · 双向表面偏差 P95 = 0.14 mm</p>
+            </div>
+            <span class="badge badge-approved"><span class="badge-dot"></span>24 初值刚体配准完成</span>
+          </div>
+          <div style="height:440px;border-radius:20px;background:radial-gradient(circle at 50% 42%,rgba(255,255,255,0.92),rgba(219,234,254,0.48));border:1px solid rgba(255,255,255,0.95);display:grid;place-items:center;">
+            <svg width="300" height="240" viewBox="0 0 260 210" fill="none" aria-hidden="true">
+              <polygon points="130,20 226,68 226,154 130,200 34,154 34,68" fill="rgba(0,113,227,0.10)" stroke="#0071e3" stroke-width="2.2" />
+              <polygon points="130,34 210,74 210,148 130,188 50,148 50,74" fill="rgba(88,86,214,0.08)" stroke="#5856d6" stroke-width="1.6" stroke-dasharray="6 4" />
+              <line x1="130" y1="20" x2="130" y2="200" stroke="rgba(0,113,227,0.4)" />
+            </svg>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // ==========================================
+    // 1. 液态玻璃滑动胶囊动效引擎（顶栏 & 二级 Tab）
+    // ==========================================
+    function syncThumb(container, thumb, activeBtn) {
+      if (!container || !thumb || !activeBtn) return;
+      const cRect = container.getBoundingClientRect();
+      const bRect = activeBtn.getBoundingClientRect();
+      const offsetX = bRect.left - cRect.left + container.scrollLeft - 5;
+      thumb.style.width = `${bRect.width}px`;
+      thumb.style.transform = `translateX(${offsetX}px)`;
+    }
+
+    const modeSeg = document.getElementById("mode-segmented");
+    const modeThumb = document.getElementById("mode-thumb");
+    const subnav = document.getElementById("subnav");
+    const subnavThumb = document.getElementById("subnav-thumb");
+
+    function updateAllThumbs() {
+      syncThumb(modeSeg, modeThumb, modeSeg.querySelector('[aria-selected="true"]'));
+      syncThumb(subnav, subnavThumb, subnav.querySelector('[aria-selected="true"]'));
+    }
+
+    window.addEventListener("resize", updateAllThumbs);
+    document.fonts?.ready?.then(updateAllThumbs);
+
+    // ==========================================
+    // 2. 账户液态玻璃弹窗菜单（Popover + 降级定位 & 键盘导航）
+    // ==========================================
+    const accountTrigger = document.getElementById("account-trigger");
+    const accountMenu = document.getElementById("account-menu");
+
+    // 兼容不支持 commandfor 的旧浏览器
+    if (!("commandForElement" in HTMLButtonElement.prototype)) {
+      accountTrigger.addEventListener("click", () => accountMenu.togglePopover?.());
+    }
+
+    accountMenu.addEventListener("toggle", (e) => {
+      const open = e.newState === "open";
+      accountTrigger.setAttribute("aria-expanded", String(open));
+      if (open && !CSS.supports("position-area", "block-end")) {
+        const r = accountTrigger.getBoundingClientRect();
+        accountMenu.style.top = `${r.bottom + 10}px`;
+        accountMenu.style.left = `${Math.max(16, r.right - 280)}px`;
+      }
+    });
+
+    // 兼容不支持 focusgroup 的浏览器键盘上下箭头
+    if (!("focusGroup" in HTMLElement.prototype)) {
+      const group = accountMenu.querySelector('[focusgroup~="menu"]');
+      group.setAttribute("role", "menu");
+      group.querySelectorAll("button").forEach((b) => b.setAttribute("role", "menuitem"));
+      group.addEventListener("keydown", (e) => {
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+        const items = [...group.querySelectorAll("button")];
+        const idx = items.indexOf(document.activeElement);
+        const next = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1
+          : (idx + (e.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+        e.preventDefault();
+        items[next].focus();
+      });
+    }
+
+    accountMenu.querySelectorAll("[data-menu-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const labels = {
+          profile: "正在打开账户信息与权限设置",
+          password: "正在打开安全改密窗口（修改后即时刷新 auth_version）",
+          sdk: "正在查看客户端双 API 访问令牌",
+          logout: "已安全退出当前会话（原型演示）"
+        };
+        accountMenu.hidePopover?.();
+        tip(labels[btn.dataset.menuAction]);
+      });
+    });
+
+    // ==========================================
+    // 3. 主工作模式 & 二级模块切换（带平滑入场动效）
+    // ==========================================
+    function replayEnter(el) {
+      el.classList.remove("view-animate");
+      void el.offsetWidth;
+      el.classList.add("view-animate");
+    }
+
+    ["mode-wb", "mode-admin"].forEach((id) => {
+      document.getElementById(id).addEventListener("click", (e) => {
+        const isAdm = id === "mode-admin";
+        document.getElementById("mode-admin").setAttribute("aria-selected", String(isAdm));
+        document.getElementById("mode-wb").setAttribute("aria-selected", String(!isAdm));
+        const pAdm = document.getElementById("panel-admin");
+        const pWb = document.getElementById("panel-wb");
+        pAdm.hidden = !isAdm;
+        pWb.hidden = isAdm;
+        replayEnter(isAdm ? pAdm : pWb);
+        syncThumb(modeSeg, modeThumb, e.currentTarget);
+        if (isAdm) requestAnimationFrame(updateAllThumbs);
+      });
+    });
+
+    const subMeta = {
+      rules: {
+        title: "规则配置（D1–D7 权重与安全门禁）",
+        desc: "配置七维几何/属性相似度百分比权重，独立维护安全门禁阈值",
+        cards: [
+          ["D1–D4 宏观特征权重", "40%", "包围盒比例、表面积、实体体积、拓扑面数分布"],
+          ["D5 双向表面精配权重", "45%", "24 初值右手系刚体配准 + P95 表面偏差评分"],
+          ["D6–D7 语义与安全门禁", "15%", "材料/PMI 缺失不静默抹除，对称歧义进待复核"]
+        ]
+      },
+      enterprises: {
+        title: "企业与数据隔离管理",
+        desc: "管理接入企业、存储配额与跨企业可见性隔离边界",
+        cards: [
+          ["一叶知秋", "ACTIVE", "已入库 3 件 · 待审核 1 件 · 配额正常"],
+          ["精工智造", "ACTIVE", "待审核 1 件 · 解析失败 1 件 · 配额正常"],
+          ["华东精密模具", "ACTIVE", "索引中 1 件 · 独立企业库隔离"]
+        ]
+      },
+      invites: {
+        title: "企业邀请码管理",
+        desc: "签发带企业绑定的注册邀请码；无邀请码用户自动受 5 次并发安全限额管控",
+        cards: [
+          ["有效邀请码", "12 枚", "绑定对应企业，注册即获得正式检索配额"],
+          ["试用限额守卫", "5 次", "同事务 CAS RESERVED → COMMITTED 防并发超额"],
+          ["失效与撤销", "即时生效", "支持单码吊销与过期时间策略"]
+        ]
+      },
+      register: {
+        title: "注册与访问安全设置",
+        desc: "控制自助注册开关、登录限流策略与公开演示模型可见范围",
+        cards: [
+          ["IP + 账号双限流", "已开启", "未命中鉴权缓存前优先拦截暴力探测"],
+          ["公开演示库", "按件勾选", "仅管理员审核通过并勾选的样本对试用账号可见"],
+          ["会话即时失效", "auth_version", "改密、禁用或改权立即作废旧令牌"]
+        ]
+      },
+      audit: {
+        title: "系统审计日志",
+        desc: "仅向系统管理员公开结构化事件元数据（上传、审核、改密、规则变更）",
+        cards: [
+          ["2026/12/02 15:40", "BATCH_REVIEW", "admin 审核通过 PLATE-001 ~ PLATE-003"],
+          ["2026/12/01 16:05", "PARSE_FAILED", "HOUSING-ERR 解析失败并计入验收分母"],
+          ["2026/11/29 09:43", "BATCH_UPLOAD", "cs2 上传 4 件 STEP 模型至一叶知秋"]
+        ]
+      }
+    };
+
+    const subModels = document.getElementById("subpanel-models");
+    const subOther = document.getElementById("subpanel-other");
+
+    function selectSubTab(key) {
+      const targetBtn = subnav.querySelector(`[data-sub="${key}"]`);
+      subnav.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b === targetBtn)));
+      syncThumb(subnav, subnavThumb, targetBtn);
+
+      if (key === "models") {
+        subOther.hidden = true;
+        subModels.hidden = false;
+        replayEnter(subModels);
+      } else {
+        const info = subMeta[key];
+        document.getElementById("other-title").textContent = info.title;
+        document.getElementById("other-desc").textContent = info.desc;
+        document.getElementById("other-cards").innerHTML = info.cards.map(([t, v, d]) => `
+          <article class="mini-glass">
+            <div style="font-size:13.5px;color:var(--text-tertiary);font-weight:600;">${t}</div>
+            <div style="font-size:26px;font-weight:700;margin:8px 0;letter-spacing:-0.02em;">${v}</div>
+            <div style="font-size:14px;color:var(--text-secondary);">${d}</div>
+          </article>
+        `).join("");
+        subModels.hidden = true;
+        subOther.hidden = false;
+        replayEnter(subOther);
+      }
+    }
+
+    subnav.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => selectSubTab(b.dataset.sub)));
+    document.getElementById("btn-back-models").addEventListener("click", () => selectSubTab("models"));
+
+    // ==========================================
+    // 4. 模型台账交互逻辑
+    // ==========================================
+    let models = [
+      { id: 1, name: "PLATE-001", enterprise: "一叶知秋", status: "APPROVED", md5: "c0334d1ee3b7b2a110aa86e87214a409", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:45:53", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 6, diag: "—", bbox: "120×80×12 mm", faces: 42, pmi: "无 PMI" },
+      { id: 2, name: "PLATE-002", enterprise: "一叶知秋", status: "APPROVED", md5: "f34b0099912381390c03b0acf0e0dd88", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:46:18", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 5, diag: "—", bbox: "120×80×14 mm", faces: 44, pmi: "无 PMI" },
+      { id: 3, name: "PLATE-003", enterprise: "一叶知秋", status: "APPROVED", md5: "1181c7a0f519ab9591045a16e107add3", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:46:18", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 4, diag: "—", bbox: "150×90×10 mm", faces: 38, pmi: "材料 Q235" },
+      { id: 4, name: "PLATE-004", enterprise: "一叶知秋", status: "PENDING",  md5: "7853540315bf705dac872c97138a4c58", uploaded: "2026/11/29 09:43:24", indexed: "", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 0, diag: "等待审核", bbox: "120×80×12 mm", faces: 42, pmi: "无 PMI" },
+      { id: 5, name: "PLATE-005", enterprise: "精工智造", status: "PENDING",  md5: "b750a333c12f0b5467744987c43c206d", uploaded: "2026/11/29 09:43:24", indexed: "", uploader: "eng_li", uid: "#8", ver: "1.0.0", hits: 0, diag: "等待审核", bbox: "210×140×25 mm", faces: 86, pmi: "含公差标注" },
+      { id: 6, name: "BRACKET-09", enterprise: "华东精密模具", status: "INDEXING", md5: "99a4c8d70e5f44b19a21f30c66d11e02", uploaded: "2026/12/01 14:12:08", indexed: "", uploader: "mold_01", uid: "#12", ver: "1.0.0", hits: 0, diag: "OCCT 提取中", bbox: "88×64×45 mm", faces: 124, pmi: "解析中" },
+      { id: 7, name: "HOUSING-ERR", enterprise: "精工智造", status: "PARSE_FAILED", md5: "4e19b0c27d8a3f90b211a847cc0912fa", uploaded: "2026/12/01 16:05:41", indexed: "", uploader: "eng_li", uid: "#8", ver: "—", hits: 3, diag: "无效实体壳体", bbox: "—", faces: 0, pmi: "—" }
+    ];
+    const stMap = {
+      APPROVED: ["已入库", "badge-approved"], PENDING: ["待审核", "badge-pending"],
+      INDEXING: ["索引中", "badge-indexing"], PARSE_FAILED: ["解析失败", "badge-failed"], REJECTED: ["已驳回", "badge-rejected"]
+    };
+    const selected = new Set();
+    const tbody = document.getElementById("tbody");
+    const toast = document.getElementById("toast");
+
+    function tip(msg) {
+      toast.textContent = msg; toast.classList.add("show");
+      clearTimeout(tip._t); tip._t = setTimeout(() => toast.classList.remove("show"), 2400);
+    }
+
+    function filtered() {
+      const s = document.getElementById("f-status").value;
+      const e = document.getElementById("f-ent").value;
+      const n = document.getElementById("f-name").value.trim().toLowerCase();
+      const m = document.getElementById("f-md5").value.trim().toLowerCase();
+      const u = document.getElementById("f-up").value.trim().toLowerCase();
+      return models.filter((x) => (!s || x.status === s) && (!e || x.enterprise === e) &&
+        (!n || x.name.toLowerCase().includes(n)) && (!m || x.md5.includes(m)) &&
+        (!u || x.uploader.includes(u) || x.uid.includes(u)));
+    }
+
+    function render() {
+      const rows = filtered();
+      const pAll = models.filter((x) => x.status === "PENDING").length;
+      const aAll = models.filter((x) => x.status === "APPROVED").length;
+      document.getElementById("kpi-total").textContent = models.length;
+      document.getElementById("kpi-pending").textContent = pAll;
+      document.getElementById("kpi-approved").textContent = aAll;
+      document.getElementById("pill-pending").textContent = pAll;
+
+      tbody.innerHTML = rows.map((x) => {
+        const [lbl, cls] = stMap[x.status];
+        const ok = x.status === "PENDING";
+        const chk = selected.has(x.id);
+        return `<tr class="${chk ? "is-selected" : ""}">
+          <td><input type="checkbox" data-id="${x.id}" ${chk ? "checked" : ""} ${ok ? "" : "disabled"} style="width:18px;height:18px;accent-color:var(--accent);cursor:${ok ? "pointer" : "not-allowed"};" aria-label="勾选 ${x.name}" /></td>
+          <td><strong>${x.name}</strong><div style="font-size:13px;color:var(--text-tertiary);">#${x.id}</div></td>
+          <td>${x.enterprise}</td>
+          <td><span class="badge ${cls}"><span class="badge-dot"></span>${lbl}</span></td>
+          <td><button type="button" class="md5-btn" data-md5="${x.md5}">${x.md5.slice(0, 14)}…${x.md5.slice(-5)}</button></td>
+          <td style="font-variant-numeric:tabular-nums;">${x.uploaded}<div style="font-size:13px;color:var(--text-tertiary);">${x.indexed ? "入库 " + x.indexed : "尚未入库"}</div></td>
+          <td>${x.uploader}<div style="font-size:13px;color:var(--text-tertiary);">${x.uid}</div></td>
+          <td><details class="feature-details"><summary>▸ ${x.ver}</summary><div class="feature-pop"><span>包围盒</span><strong>${x.bbox}</strong><span>面数</span><strong>${x.faces}</strong><span>PMI</span><strong>${x.pmi}</strong></div></details></td>
+          <td style="font-variant-numeric:tabular-nums;font-weight:700;">${x.hits}</td>
+          <td style="color:var(--text-tertiary);">${x.diag}</td>
+        </tr>`;
+      }).join("");
+
+      const pv = rows.filter((x) => x.status === "PENDING");
+      document.getElementById("sel-all").checked = pv.length > 0 && pv.every((x) => selected.has(x.id));
+      const b = document.getElementById("btn-rev");
+      b.disabled = selected.size === 0;
+      b.textContent = `提交审核（${selected.size} 件）`;
+      document.getElementById("sel-live").textContent = selected.size ? `已选 ${selected.size} 件待审核模型` : "当前未勾选待审核模型";
+      requestAnimationFrame(updateAllThumbs);
+    }
+
+    tbody.addEventListener("change", (e) => {
+      const cb = e.target.closest("input[data-id]"); if (!cb) return;
+      cb.checked ? selected.add(+cb.dataset.id) : selected.delete(+cb.dataset.id);
+      render();
+    });
+    tbody.addEventListener("click", (e) => {
+      const b = e.target.closest(".md5-btn"); if (!b) return;
+      navigator.clipboard?.writeText(b.dataset.md5); tip("已复制完整 MD5");
+    });
+    document.getElementById("sel-all").addEventListener("change", (e) => {
+      filtered().filter((x) => x.status === "PENDING").forEach((x) => e.target.checked ? selected.add(x.id) : selected.delete(x.id));
+      render();
+    });
+    document.getElementById("filter-form").addEventListener("submit", (e) => { e.preventDefault(); render(); tip("已按条件筛选台账"); });
+    document.getElementById("btn-refresh").addEventListener("click", () => { render(); tip("台账已刷新"); });
+    document.getElementById("rev-act").addEventListener("change", (e) => {
+      const r = e.target.value === "reject";
+      document.getElementById("demo-wrap").style.display = r ? "none" : "inline-flex";
+      document.getElementById("rev-reason").style.display = r ? "inline-block" : "none";
+    });
+    document.getElementById("review-form").addEventListener("submit", (e) => {
+      e.preventDefault(); if (!selected.size) return;
+      const act = document.getElementById("rev-act").value; const n = selected.size;
+      models.forEach((x) => { if (selected.has(x.id)) { x.status = act === "approve" ? "INDEXING" : "REJECTED"; x.diag = act === "approve" ? "OCCT 提取中" : "已驳回"; } });
+      selected.clear(); render(); tip(act === "approve" ? `已通过 ${n} 件并进入索引` : `已驳回 ${n} 件`);
+    });
+    document.getElementById("up-file").addEventListener("change", (e) => {
+      const f = e.target.files;
+      document.getElementById("up-label").textContent = f.length ? `已选 ${f.length} 个文件（${f[0].name}）` : "拖拽 .stp / .step 到此处，或点击浏览文件";
+    });
+    document.getElementById("upload-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const ent = document.getElementById("up-ent").value;
+      const id = Math.max(...models.map((x) => x.id)) + 1;
+      const fn = (document.getElementById("up-file").files[0]?.name?.replace(/\.(stp|step)$/i, "") || `LIQUID-0${id}`).toUpperCase();
+      models.unshift({ id, name: fn, enterprise: ent, status: "INDEXING", md5: Math.random().toString(16).slice(2).padEnd(32, "a").slice(0, 32), uploaded: "2026/12/02 16:35:00", indexed: "", uploader: "admin", uid: "#1", ver: "1.0.0", hits: 0, diag: "直传索引中", bbox: "计算中", faces: 0, pmi: "解析中" });
+      render(); tip(`已直传 ${fn} 至「${ent}」并进入索引`);
+    });
+
+    render();
+    requestAnimationFrame(updateAllThumbs);
+  </script>
+</body>
+</html>

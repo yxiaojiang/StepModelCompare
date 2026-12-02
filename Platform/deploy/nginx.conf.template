@@ -1,0 +1,90 @@
+# 本地仿真入口，监听回环地址。HTTP 请求日志关闭，避免查询参数和凭证进入访问日志。
+worker_processes 1;
+worker_shutdown_timeout 5s;
+error_log logs/error.log crit;
+pid logs/nginx.pid;
+
+events { worker_connections 128; }
+
+http {
+    access_log off;
+    server_tokens off;
+    types {
+        text/html html;
+        text/css css;
+        text/javascript js;
+        image/svg+xml svg;
+    }
+    default_type application/octet-stream;
+
+    # 只有低信任度表单上传进入此 IP 限流区。带无效 Authorization 的请求由后端在解析表单前拒绝。
+    map $http_authorization $form_upload_ip {
+        "" $binary_remote_addr;
+        default "";
+    }
+    limit_req_zone $form_upload_ip zone=form_upload:1m rate=5r/m;
+    limit_conn_zone $form_upload_ip zone=form_connections:1m;
+    map $http_authorization $upload_limit {
+        "" 1;
+        default 0;
+    }
+
+    server {
+        listen 127.0.0.1:@LISTEN_PORT@@TLS_LISTEN@;
+        server_name localhost;
+        @TLS_CONFIG@
+        root "@DIST@";
+        index index.html;
+        client_header_timeout 10s;
+        client_body_timeout 10s;
+        client_max_body_size 64k;
+        keepalive_timeout 15s;
+
+        # 覆盖代理身份头，只接受 Nginx 当前连接的来源，Uvicorn 仅信任回环代理。
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Forwarded "";
+        proxy_http_version 1.1;
+        proxy_connect_timeout 3s;
+        proxy_send_timeout 35s;
+        proxy_read_timeout 45s;
+
+        location = /health {
+            proxy_pass http://127.0.0.1:@BACKEND_PORT@;
+        }
+
+        location ~ ^/api/v1/(client/models/batch-upload|models/batch-upload|client/compare|compare/upload)$ {
+            client_max_body_size @BODY_LIMIT@;
+            # 重新选择内部路径，令 Nginx 在读取请求体前应用表单专用上限。
+            if ($upload_limit) { rewrite ^ /_form_upload$uri last; }
+            proxy_request_buffering off;
+            proxy_pass http://127.0.0.1:@BACKEND_PORT@;
+        }
+
+        location ~ ^/_form_upload(?<upload_path>/api/v1/(client/models/batch-upload|models/batch-upload|client/compare|compare/upload))$ {
+            internal;
+            client_max_body_size @FORM_LIMIT@;
+            limit_req zone=form_upload burst=2 nodelay;
+            limit_req_status 429;
+            limit_conn form_connections 2;
+            limit_conn_status 429;
+            proxy_request_buffering on;
+            proxy_pass http://127.0.0.1:@BACKEND_PORT@$upload_path$is_args$args;
+        }
+
+        location /api/ {
+            proxy_pass http://127.0.0.1:@BACKEND_PORT@;
+        }
+
+        location /assets/ {
+            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            try_files $uri =404;
+        }
+        location / {
+            add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+            try_files $uri $uri/ /index.html;
+        }
+    }
+}

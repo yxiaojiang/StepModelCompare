@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>方案 A · Apple macOS Sequoia 极简亮色毛玻璃 — STEP 模型相似度平台</title>
+  <style>
+    /* ==========================================
+       设计令牌（Apple Cupertino Light System）
+       ========================================== */
+    :root {
+      --bg-canvas: #f5f5f7;
+      --bg-surface: #ffffff;
+      --bg-surface-subtle: #fbfbfd;
+      --bg-glass: rgba(255, 255, 255, 0.78);
+      --bg-segment: rgba(118, 118, 128, 0.12);
+      --text-primary: #1d1d1f;
+      --text-secondary: #515154;
+      --text-tertiary: #6e6e73;
+      --border-hairline: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.14);
+      --accent: #0071e3;
+      --accent-hover: #0077ed;
+      --accent-soft: rgba(0, 113, 227, 0.10);
+      --green-bg: rgba(36, 138, 61, 0.12);
+      --green-text: #1b6f30;
+      --amber-bg: rgba(178, 80, 0, 0.12);
+      --amber-text: #9a4500;
+      --blue-bg: rgba(0, 113, 227, 0.11);
+      --blue-text: #005bb5;
+      --red-bg: rgba(215, 0, 21, 0.10);
+      --red-text: #b80012;
+      --gray-bg: rgba(110, 110, 115, 0.12);
+      --gray-text: #515154;
+      --radius-xl: 20px;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-pill: 999px;
+      --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.08);
+      --header-height: 64px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-padding-top: calc(var(--header-height) + 16px);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background:
+        radial-gradient(1200px 420px at 18% -10%, rgba(0, 113, 227, 0.07), transparent 60%),
+        radial-gradient(900px 360px at 85% -8%, rgba(52, 199, 89, 0.05), transparent 55%),
+        var(--bg-canvas);
+      min-height: 100vh;
+    }
+
+    /* 键盘无障碍焦点环 */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    /* ==========================================
+       顶部毛玻璃导航栏（Apple Global Bar）
+       ========================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--header-height);
+      background: var(--bg-glass);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .topbar-inner {
+      max-width: 1360px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 28px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #0a84ff, #0058d0);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 3px 10px rgba(0, 113, 227, 0.28);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-tertiary);
+      background: rgba(0, 0, 0, 0.045);
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+    }
+
+    /* macOS 分段控制器（三维对比工作台 / 管理后台） */
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      background: var(--bg-segment);
+      border-radius: var(--radius-pill);
+      gap: 2px;
+    }
+
+    .segmented button {
+      position: relative;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 6px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.18s var(--ease-apple), background 0.18s var(--ease-apple), box-shadow 0.18s var(--ease-apple);
+    }
+
+    .segmented button[aria-selected="true"] {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10), 0 1px 1px rgba(0, 0, 0, 0.05);
+    }
+
+    /* 强对比/无色差下划指示（WCAG 1.4.1） */
+    .segmented button[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 22px;
+      inset-block-end: 2px;
+      border-block-end: 2px solid var(--accent);
+      border-radius: 2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border-hairline);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #28cd41;
+      box-shadow: 0 0 0 3px rgba(40, 205, 65, 0.16);
+    }
+
+    .avatar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 10px 3px 4px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      cursor: pointer;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      transition: border-color 0.18s var(--ease-apple), box-shadow 0.18s var(--ease-apple);
+    }
+
+    .avatar-btn:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-card);
+    }
+
+    .avatar-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #34c759, #0071e3);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+    }
+
+    /* ==========================================
+       主容器与二级子导航
+       ========================================== */
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px 28px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .subnav-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .subnav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 4px;
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+    }
+
+    .subnav button {
+      position: relative;
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s var(--ease-apple), color 0.18s var(--ease-apple);
+    }
+
+    .subnav button:hover {
+      color: var(--text-primary);
+      background: rgba(0, 0, 0, 0.035);
+    }
+
+    .subnav button[aria-selected="true"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .subnav button[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 14px;
+      inset-block-end: 2px;
+      border-block-end: 2px solid var(--accent);
+    }
+
+    .pill-count {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================
+       KPI 概览条（Apple Bento 轻量卡片）
+       ========================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* ==========================================
+       通用 Apple 卡片与表单控件
+       ========================================== */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .card-subtitle {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--text-tertiary);
+    }
+
+    /* 渐进增强原生自定义 Select（modern-web-guidance: branded-select-styling） */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .input,
+    .apple-select {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-subtle);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      transition: border-color 0.16s var(--ease-apple), box-shadow 0.16s var(--ease-apple), background 0.16s var(--ease-apple);
+    }
+
+    .input:hover,
+    .apple-select:hover {
+      border-color: rgba(0, 0, 0, 0.24);
+      background: var(--bg-surface);
+    }
+
+    .input:focus,
+    .apple-select:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: var(--bg-surface);
+      box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.16);
+    }
+
+    @supports (appearance: base-select) {
+      .apple-select,
+      .apple-select::picker(select) {
+        appearance: base-select;
+      }
+      .apple-select {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        min-inline-size: 148px;
+        cursor: pointer;
+      }
+      .apple-select::picker(select) {
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(18px);
+        border: 1px solid var(--border-hairline);
+        border-radius: 12px;
+        padding: 4px;
+        box-shadow: var(--shadow-float);
+      }
+      .apple-select option {
+        padding: 7px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .apple-select option:hover {
+        background: var(--accent-soft);
+      }
+    }
+
+    /* 按钮系统 */
+    .btn {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.16s var(--ease-apple), transform 0.12s var(--ease-apple), box-shadow 0.16s var(--ease-apple);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f5f5f7;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      border-color: transparent;
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 113, 227, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      box-shadow: 0 4px 12px rgba(0, 113, 227, 0.32);
+    }
+
+    .btn-ghost {
+      border-color: var(--border-hairline);
+      background: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      height: 34px;
+      padding: 0 13px;
+      font-size: 13px;
+    }
+
+    /* ==========================================
+       管理员直传（Dropzone 升级版）
+       ========================================== */
+    .upload-row {
+      display: grid;
+      grid-template-columns: 220px 1fr auto;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .dropzone {
+      position: relative;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px dashed rgba(0, 113, 227, 0.35);
+      background: rgba(0, 113, 227, 0.035);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.18s var(--ease-apple), background 0.18s var(--ease-apple);
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(0, 113, 227, 0.08);
+    }
+
+    .dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .dropzone-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dropzone-hint {
+      font-size: 11.5px;
+      color: var(--accent);
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================
+       筛选栏与批量审核条
+       ========================================== */
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .review-bar {
+      margin-top: 14px;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .review-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .check-label input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .live-status {
+      font-size: 12.5px;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================
+       响应式数据表格（modern-web-guidance: responsive-table）
+       ========================================== */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 72vh);
+      container-type: inline-size;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      background: var(--bg-surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: left;
+      --label-2: "模型名称";
+      --label-3: "所属企业";
+      --label-4: "状态";
+      --label-5: "MD5";
+      --label-6: "上传 / 入库日期";
+      --label-7: "上传人";
+      --label-8: "特征摘要";
+      --label-9: "命中次数";
+      --label-10: "诊断";
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: rgba(251, 251, 253, 0.94);
+      backdrop-filter: blur(12px);
+    }
+
+    th {
+      padding: 11px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      border-bottom: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: middle;
+      font-size: 13.5px;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tbody tr {
+      transition: background 0.14s var(--ease-apple);
+    }
+
+    tbody tr:hover {
+      background: rgba(0, 113, 227, 0.03);
+    }
+
+    tbody tr.is-selected {
+      background: rgba(0, 113, 227, 0.06);
+    }
+
+    .model-name {
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .sub-meta {
+      display: block;
+      font-size: 12px;
+      color: var(--text-tertiary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge-approved { background: var(--green-bg); color: var(--green-text); }
+    .badge-pending  { background: var(--amber-bg); color: var(--amber-text); }
+    .badge-indexing { background: var(--blue-bg);  color: var(--blue-text); }
+    .badge-failed   { background: var(--red-bg);   color: var(--red-text); }
+    .badge-rejected { background: var(--gray-bg);  color: var(--gray-text); }
+
+    .md5-btn {
+      border: 0;
+      background: rgba(0, 0, 0, 0.035);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .md5-btn:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .feature-details summary {
+      cursor: pointer;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: rgba(0, 0, 0, 0.035);
+    }
+
+    .feature-details summary::-webkit-details-marker { display: none; }
+
+    .feature-details[open] summary {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .feature-pop {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-surface-subtle);
+      border: 1px solid var(--border-hairline);
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 210px;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 10px;
+    }
+
+    .num-cell {
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    @container (width < 760px) {
+      table, thead, tbody, tr, th, td {
+        display: block;
+      }
+      thead {
+        display: none;
+      }
+      tbody tr {
+        margin: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--border-hairline);
+        border-radius: var(--radius-lg);
+      }
+      td {
+        border-bottom: 1px dashed var(--border-hairline);
+        padding: 8px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      td:last-child { border-bottom: 0; }
+      td:nth-child(2)::before { content: var(--label-2); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(3)::before { content: var(--label-3); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(4)::before { content: var(--label-4); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(5)::before { content: var(--label-5); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(6)::before { content: var(--label-6); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(7)::before { content: var(--label-7); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(8)::before { content: var(--label-8); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(9)::before { content: var(--label-9); color: var(--text-tertiary); font-size: 12px; }
+      td:nth-child(10)::before { content: var(--label-10); color: var(--text-tertiary); font-size: 12px; }
+    }
+
+    /* ==========================================
+       三维对比工作台预览页（含固定工程边界提示）
+       ========================================== */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .viewport-mock {
+      height: 440px;
+      border-radius: var(--radius-lg);
+      background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e9edf5 100%);
+      border: 1px solid var(--border-hairline);
+      display: grid;
+      place-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .engineering-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: var(--radius-lg);
+      background: rgba(178, 80, 0, 0.07);
+      border: 1px solid rgba(178, 80, 0, 0.18);
+      color: #7c3500;
+      font-size: 13px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 60;
+      padding: 11px 16px;
+      border-radius: var(--radius-pill);
+      background: rgba(29, 29, 31, 0.90);
+      backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-size: 13px;
+      box-shadow: var(--shadow-float);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s var(--ease-apple), transform 0.2s var(--ease-apple);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .upload-row { grid-template-columns: 1fr; }
+      .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .workbench-grid { grid-template-columns: 1fr; }
+      .topbar-inner { grid-template-columns: auto 1fr auto; padding: 0 16px; }
+      .brand-tag, .status-chip { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部毛玻璃导航 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="STEP 模型相似度平台">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+            <path d="M12 12l8-4.5"></path>
+            <path d="M12 12v9"></path>
+            <path d="M12 12L4 7.5"></path>
+          </svg>
+        </span>
+        <span class="brand-title">STEP 模型相似度平台</span>
+        <span class="brand-tag">方案 A · Cupertino Light</span>
+      </a>
+
+      <!-- 主视图切换分段控制器 -->
+      <div class="segmented" role="tablist" aria-label="主工作模式切换">
+        <button type="button" id="mode-workbench" role="tab" aria-selected="false">三维对比工作台</button>
+        <button type="button" id="mode-admin" role="tab" aria-selected="true">管理后台</button>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="status-chip" title="OCCT 几何内核与特征索引服务在线">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>OCCT 8.0 · 在线</span>
+        </span>
+        <button type="button" class="avatar-btn" aria-label="管理员账户菜单">
+          <span class="avatar-circle" aria-hidden="true">管</span>
+          <span>admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="top">
+    <!-- ==================== 视图 1：管理后台 ==================== -->
+    <div id="panel-admin" role="tabpanel" aria-labelledby="mode-admin">
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <!-- 二级胶囊导航 -->
+        <div class="subnav-wrap">
+          <div class="subnav" role="tablist" aria-label="管理后台模块">
+            <button type="button" role="tab" aria-selected="true" data-sub="models">
+              模型与审核 <span class="pill-count" id="pending-pill">2 待审</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-sub="rules">规则配置</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="enterprises">企业</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="invites">邀请码</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="register">注册设置</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="audit">审计日志</button>
+          </div>
+          <span style="font-size:12.5px;color:var(--text-tertiary);">特征算法版本 <strong style="color:var(--text-primary);">v1.0.0</strong> · 多企业隔离已开启</span>
+        </div>
+
+        <!-- KPI 概览卡片 -->
+        <section class="kpi-grid" aria-label="模型台账指标概览">
+          <article class="kpi-card">
+            <span class="kpi-label">模型台账总量</span>
+            <span class="kpi-value" id="kpi-total">7</span>
+            <span class="kpi-sub">覆盖 3 家活跃企业</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">待人工审核</span>
+            <span class="kpi-value" style="color:var(--amber-text);" id="kpi-pending">2</span>
+            <span class="kpi-sub">需确认后进入几何索引</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">已入库可检索</span>
+            <span class="kpi-value" style="color:var(--green-text);" id="kpi-approved">4</span>
+            <span class="kpi-sub">全部完成 OCCT 与 GLB 提取</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">累计检索命中</span>
+            <span class="kpi-value">18</span>
+            <span class="kpi-sub">近 7 天平均响应 1.4s</span>
+          </article>
+        </section>
+
+        <!-- 卡片 1：管理员直传 -->
+        <section class="card" aria-labelledby="upload-heading">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="upload-heading">管理员直传</h2>
+              <p class="card-subtitle">支持批量选择 .stp / .step 文件，直传后自动进入解析与特征索引队列</p>
+            </div>
+          </div>
+
+          <form class="upload-row" id="upload-form">
+            <div class="field">
+              <label for="upload-enterprise">入库企业</label>
+              <select id="upload-enterprise" class="apple-select" name="enterprise_id" required>
+                <option value="">选择企业</option>
+                <option value="1" selected>一叶知秋</option>
+                <option value="2">精工智造</option>
+                <option value="3">华东精密模具</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="upload-files">STEP 文件</label>
+              <div class="dropzone" id="dropzone">
+                <input id="upload-files" type="file" accept=".stp,.step" multiple />
+                <span class="dropzone-text" id="dropzone-label">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  拖拽 .stp / .step 到此处，或点击浏览文件
+                </span>
+                <span class="dropzone-hint">支持多选</span>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 19V5"></path>
+                <polyline points="5 12 12 5 19 12"></polyline>
+              </svg>
+              上传并进入索引
+            </button>
+          </form>
+        </section>
+
+        <!-- 卡片 2：模型台账与审核 -->
+        <section class="card" aria-labelledby="ledger-heading">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="ledger-heading">模型台账与审核</h2>
+              <p class="card-subtitle">按企业隔离展示五态模型记录；勾选「待审核」记录可执行批量通过或驳回</p>
+            </div>
+            <button type="button" class="btn btn-ghost" id="btn-refresh">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+              刷新台账
+            </button>
+          </div>
+
+          <!-- 筛选表单 -->
+          <form class="filter-grid" id="filter-form">
+            <div class="field">
+              <label for="f-status">状态</label>
+              <select id="f-status" class="apple-select">
+                <option value="">全部状态</option>
+                <option value="PENDING">待审核</option>
+                <option value="INDEXING">索引中</option>
+                <option value="APPROVED">已入库</option>
+                <option value="PARSE_FAILED">解析失败</option>
+                <option value="REJECTED">已驳回</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-enterprise">所属企业</label>
+              <select id="f-enterprise" class="apple-select">
+                <option value="">全部企业</option>
+                <option value="一叶知秋">一叶知秋</option>
+                <option value="精工智造">精工智造</option>
+                <option value="华东精密模具">华东精密模具</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-name">模型名称</label>
+              <input id="f-name" class="input" type="text" placeholder="如 PLATE-001" />
+            </div>
+            <div class="field">
+              <label for="f-md5">MD5</label>
+              <input id="f-md5" class="input" type="text" placeholder="前缀或完整 MD5" />
+            </div>
+            <div class="field">
+              <label for="f-uploader">上传人编号</label>
+              <input id="f-uploader" class="input" type="text" placeholder="如 cs2 / #5" />
+            </div>
+            <button type="submit" class="btn">筛选</button>
+          </form>
+
+          <!-- 批量审核条 -->
+          <div class="review-bar">
+            <form class="review-controls" id="review-form">
+              <div class="field" style="flex-direction:row;align-items:center;gap:8px;">
+                <label for="review-action" style="white-space:nowrap;">审核决定</label>
+                <select id="review-action" class="apple-select" style="height:34px;">
+                  <option value="approve">通过并进入索引</option>
+                  <option value="reject">驳回</option>
+                </select>
+              </div>
+
+              <label class="check-label" id="public-demo-wrap">
+                <input type="checkbox" id="public-demo" />
+                设为公开演示模型
+              </label>
+
+              <input id="reject-reason" class="input" type="text" placeholder="请输入驳回原因…" style="height:34px;width:220px;display:none;" />
+
+              <button type="submit" class="btn btn-primary" id="btn-submit-review" style="height:34px;" disabled>
+                提交审核（0 件）
+              </button>
+            </form>
+
+            <span class="live-status" id="selection-status" role="status" aria-atomic="true">
+              当前未勾选待审核模型
+            </span>
+          </div>
+
+          <!-- 响应式模型台账表格 -->
+          <div tabindex="0" role="region" aria-labelledby="ledger-heading" class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:40px;"><input type="checkbox" id="select-all" aria-label="全选待审核模型" /></th>
+                  <th>模型名称</th>
+                  <th>所属企业</th>
+                  <th>状态</th>
+                  <th>MD5</th>
+                  <th>上传 / 入库日期</th>
+                  <th>上传人</th>
+                  <th>特征摘要</th>
+                  <th>命中次数</th>
+                  <th>诊断</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== 视图 2：三维对比工作台预览 ==================== -->
+    <div id="panel-workbench" role="tabpanel" aria-labelledby="mode-workbench" hidden>
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <!-- 规则强制要求的工程边界固定提示 -->
+        <div class="engineering-banner" role="note">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px;" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <div>
+            <strong>工程边界提示：</strong>相似度分数仅用于检索、排序和差异辅助检查，不能单独等同于工程替代放行结论；最终采用决定须由工程负责人确认。
+          </div>
+        </div>
+
+        <div class="workbench-grid">
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">上传待检索 STEP</h2>
+                <p class="card-subtitle">支持毫米统一与 24 初值右手系刚体配准</p>
+              </div>
+            </div>
+            <div class="dropzone" style="height:108px;flex-direction:column;justify-content:center;text-align:center;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+              </svg>
+              <span style="font-size:13px;color:var(--text-primary);font-weight:500;">拖入查询件 .stp / .step</span>
+              <span style="font-size:12px;color:var(--text-tertiary);">当前示例：PLATE-001 vs PLATE-002</span>
+            </div>
+            <div style="margin-top:16px;display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;justify-content:space-between;font-size:13px;">
+                <span style="color:var(--text-secondary);">综合相似度（D1–D7）</span>
+                <strong style="color:var(--green-text);font-variant-numeric:tabular-nums;">94.6%</strong>
+              </div>
+              <div style="height:6px;border-radius:99px;background:rgba(0,0,0,0.06);overflow:hidden;">
+                <div style="width:94.6%;height:100%;background:linear-gradient(90deg,#0071e3,#34c759);"></div>
+              </div>
+              <p style="margin:4px 0 0;font-size:12px;color:var(--text-tertiary);">
+                D1 包围盒 98% · D3 体积 96% · D5 双向表面偏差 P95 = 0.14 mm
+              </p>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">三维叠加检查视口（Three.js）</h2>
+                <p class="card-subtitle">方案 A 亮色工作室光照风格，适合日常审图与快速汇报</p>
+              </div>
+              <div class="segmented" style="padding:2px;">
+                <button type="button" aria-selected="true" style="padding:4px 12px;font-size:12px;">叠加对齐</button>
+                <button type="button" aria-selected="false" style="padding:4px 12px;font-size:12px;">并排检查</button>
+              </div>
+            </div>
+            <div class="viewport-mock">
+              <svg width="260" height="220" viewBox="0 0 260 220" fill="none" aria-hidden="true">
+                <polygon points="130,24 224,72 224,158 130,206 36,158 36,72" fill="rgba(0,113,227,0.08)" stroke="#0071e3" stroke-width="2" />
+                <polygon points="130,36 212,78 212,152 130,194 48,152 48,78" fill="rgba(52,199,89,0.08)" stroke="#248a3d" stroke-width="1.5" stroke-dasharray="5 4" />
+                <line x1="130" y1="24" x2="130" y2="206" stroke="rgba(0,113,227,0.35)" />
+                <line x1="36" y1="72" x2="224" y2="158" stroke="rgba(0,113,227,0.2)" />
+                <line x1="224" y1="72" x2="36" y2="158" stroke="rgba(0,113,227,0.2)" />
+              </svg>
+              <span style="position:absolute;bottom:14px;left:16px;font-size:12px;color:var(--text-tertiary);background:rgba(255,255,255,0.82);padding:4px 10px;border-radius:99px;border:1px solid var(--border-hairline);">
+                实线：查询件 · 虚线：PLATE-001（GLB 刚体矩阵已换算）
+              </span>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // ==========================================
+    // 示例台账数据（还原截图中的模型及五态覆盖）
+    // ==========================================
+    const initialModels = [
+      { id: 1, name: "PLATE-001", enterprise: "一叶知秋", status: "APPROVED", md5: "c0334d1ee3b7b2a110aa86e87214a409", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:45:53", uploader: "cs2", uploaderId: "#5", ver: "1.0.0", hits: 6, diag: "—", bbox: "120 × 80 × 12 mm", faces: 42, pmi: "无 PMI" },
+      { id: 2, name: "PLATE-002", enterprise: "一叶知秋", status: "APPROVED", md5: "f34b0099912381390c03b0acf0e0dd88", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:46:18", uploader: "cs2", uploaderId: "#5", ver: "1.0.0", hits: 5, diag: "—", bbox: "120 × 80 × 14 mm", faces: 44, pmi: "无 PMI" },
+      { id: 3, name: "PLATE-003", enterprise: "一叶知秋", status: "APPROVED", md5: "1181c7a0f519ab9591045a16e107add3", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:46:18", uploader: "cs2", uploaderId: "#5", ver: "1.0.0", hits: 4, diag: "—", bbox: "150 × 90 × 10 mm", faces: 38, pmi: "含材料 Q235" },
+      { id: 4, name: "PLATE-004", enterprise: "一叶知秋", status: "PENDING",  md5: "7853540315bf705dac872c97138a4c58", uploaded: "2026/11/29 09:43:24", indexed: "", uploader: "cs2", uploaderId: "#5", ver: "1.0.0", hits: 0, diag: "等待审核", bbox: "120 × 80 × 12 mm", faces: 42, pmi: "无 PMI" },
+      { id: 5, name: "PLATE-005", enterprise: "精工智造", status: "PENDING",  md5: "b750a333c12f0b5467744987c43c206d", uploaded: "2026/11/29 09:43:24", indexed: "", uploader: "eng_li", uploaderId: "#8", ver: "1.0.0", hits: 0, diag: "等待审核", bbox: "210 × 140 × 25 mm", faces: 86, pmi: "含公差标注" },
+      { id: 6, name: "BRACKET-09", enterprise: "华东精密模具", status: "INDEXING", md5: "99a4c8d70e5f44b19a21f30c66d11e02", uploaded: "2026/12/01 14:12:08", indexed: "", uploader: "mold_01", uploaderId: "#12", ver: "1.0.0", hits: 0, diag: "OCCT 特征提取中", bbox: "88 × 64 × 45 mm", faces: 124, pmi: "解析中" },
+      { id: 7, name: "HOUSING-ERR", enterprise: "精工智造", status: "PARSE_FAILED", md5: "4e19b0c27d8a3f90b211a847cc0912fa", uploaded: "2026/12/01 16:05:41", indexed: "", uploader: "eng_li", uploaderId: "#8", ver: "—", hits: 3, diag: "无效实体壳体", bbox: "—", faces: 0, pmi: "—" }
+    ];
+
+    const statusMeta = {
+      APPROVED:     { label: "已入库", cls: "badge-approved" },
+      PENDING:      { label: "待审核", cls: "badge-pending" },
+      INDEXING:     { label: "索引中", cls: "badge-indexing" },
+      PARSE_FAILED: { label: "解析失败", cls: "badge-failed" },
+      REJECTED:     { label: "已驳回", cls: "badge-rejected" }
+    };
+
+    let models = structuredClone(initialModels);
+    const selected = new Set();
+
+    const tbody = document.getElementById("ledger-body");
+    const selectAll = document.getElementById("select-all");
+    const btnReview = document.getElementById("btn-submit-review");
+    const liveStatus = document.getElementById("selection-status");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2400);
+    }
+
+    function getFiltered() {
+      const st = document.getElementById("f-status").value;
+      const ent = document.getElementById("f-enterprise").value;
+      const name = document.getElementById("f-name").value.trim().toLowerCase();
+      const md5 = document.getElementById("f-md5").value.trim().toLowerCase();
+      const up = document.getElementById("f-uploader").value.trim().toLowerCase();
+      return models.filter((m) =>
+        (!st || m.status === st) &&
+        (!ent || m.enterprise === ent) &&
+        (!name || m.name.toLowerCase().includes(name)) &&
+        (!md5 || m.md5.toLowerCase().includes(md5)) &&
+        (!up || m.uploader.toLowerCase().includes(up) || m.uploaderId.includes(up))
+      );
+    }
+
+    function updateKPIs() {
+      const pendingCount = models.filter((m) => m.status === "PENDING").length;
+      const approvedCount = models.filter((m) => m.status === "APPROVED").length;
+      document.getElementById("kpi-total").textContent = models.length;
+      document.getElementById("kpi-pending").textContent = pendingCount;
+      document.getElementById("kpi-approved").textContent = approvedCount;
+      document.getElementById("pending-pill").textContent = `${pendingCount} 待审`;
+    }
+
+    function updateSelectionUI(visibleRows) {
+      const pendingVisible = visibleRows.filter((m) => m.status === "PENDING");
+      selectAll.checked = pendingVisible.length > 0 && pendingVisible.every((m) => selected.has(m.id));
+      btnReview.disabled = selected.size === 0;
+      btnReview.textContent = `提交审核（${selected.size} 件）`;
+      liveStatus.textContent = selected.size > 0
+        ? `已勾选 ${selected.size} 件待审核模型，可提交审核`
+        : "当前未勾选待审核模型";
+    }
+
+    function renderTable() {
+      const rows = getFiltered();
+      tbody.innerHTML = rows.map((m) => {
+        const meta = statusMeta[m.status];
+        const canSelect = m.status === "PENDING";
+        const checked = selected.has(m.id);
+        return `
+          <tr class="${checked ? "is-selected" : ""}">
+            <td>
+              <input type="checkbox" data-id="${m.id}" ${checked ? "checked" : ""} ${canSelect ? "" : "disabled"}
+                aria-label="勾选模型 ${m.name}" style="width:16px;height:16px;accent-color:var(--accent);cursor:${canSelect ? "pointer" : "not-allowed"};" />
+            </td>
+            <td>
+              <span class="model-name">${m.name}</span>
+              <span class="sub-meta">#${m.id}</span>
+            </td>
+            <td>${m.enterprise}</td>
+            <td>
+              <span class="badge ${meta.cls}">
+                <span class="badge-dot" aria-hidden="true"></span>
+                ${meta.label}
+              </span>
+            </td>
+            <td>
+              <button type="button" class="md5-btn" data-md5="${m.md5}" title="点击复制完整 MD5">
+                <span>${m.md5.slice(0, 14)}…${m.md5.slice(-6)}</span>
+              </button>
+            </td>
+            <td style="font-variant-numeric:tabular-nums;">
+              <span>${m.uploaded}</span>
+              ${m.indexed ? `<span class="sub-meta">入库 ${m.indexed}</span>` : `<span class="sub-meta">尚未入库</span>`}
+            </td>
+            <td>
+              <span>${m.uploader}</span>
+              <span class="sub-meta">${m.uploaderId}</span>
+            </td>
+            <td>
+              <details class="feature-details">
+                <summary>▸ ${m.ver}</summary>
+                <div class="feature-pop">
+                  <span>包围盒</span><strong>${m.bbox}</strong>
+                  <span>B-Rep 面数</span><strong>${m.faces}</strong>
+                  <span>PMI 语义</span><strong>${m.pmi}</strong>
+                </div>
+              </details>
+            </td>
+            <td class="num-cell">${m.hits}</td>
+            <td style="color:var(--text-tertiary);">${m.diag}</td>
+          </tr>
+        `;
+      }).join("");
+      updateKPIs();
+      updateSelectionUI(rows);
+    }
+
+    // 表格内勾选与复制 MD5
+    tbody.addEventListener("change", (e) => {
+      const cb = e.target.closest('input[type="checkbox"][data-id]');
+      if (!cb) return;
+      const id = Number(cb.dataset.id);
+      if (cb.checked) selected.add(id);
+      else selected.delete(id);
+      renderTable();
+    });
+
+    tbody.addEventListener("click", (e) => {
+      const btn = e.target.closest(".md5-btn");
+      if (!btn) return;
+      navigator.clipboard?.writeText(btn.dataset.md5);
+      showToast(`已复制完整 MD5：${btn.dataset.md5.slice(0, 12)}…`);
+    });
+
+    selectAll.addEventListener("change", () => {
+      const pendingVisible = getFiltered().filter((m) => m.status === "PENDING");
+      if (selectAll.checked) pendingVisible.forEach((m) => selected.add(m.id));
+      else pendingVisible.forEach((m) => selected.delete(m.id));
+      renderTable();
+    });
+
+    // 筛选与刷新
+    document.getElementById("filter-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      renderTable();
+      showToast("已按条件更新台账列表");
+    });
+
+    document.getElementById("btn-refresh").addEventListener("click", () => {
+      renderTable();
+      showToast("台账已刷新");
+    });
+
+    // 审核决定切换（通过 / 驳回）
+    document.getElementById("review-action").addEventListener("change", (e) => {
+      const isReject = e.target.value === "reject";
+      document.getElementById("public-demo-wrap").style.display = isReject ? "none" : "inline-flex";
+      const reasonInput = document.getElementById("reject-reason");
+      reasonInput.style.display = isReject ? "inline-block" : "none";
+      reasonInput.required = isReject;
+    });
+
+    // 批量审核提交（原型模拟）
+    document.getElementById("review-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (selected.size === 0) return;
+      const action = document.getElementById("review-action").value;
+      const count = selected.size;
+      models = models.map((m) => {
+        if (!selected.has(m.id)) return m;
+        return action === "approve"
+          ? { ...m, status: "INDEXING", diag: "OCCT 特征提取中" }
+          : { ...m, status: "REJECTED", diag: document.getElementById("reject-reason").value || "管理员驳回" };
+      });
+      selected.clear();
+      renderTable();
+      showToast(action === "approve" ? `已通过 ${count} 件模型，正在进入索引队列` : `已驳回 ${count} 件模型`);
+    });
+
+    // 文件拖拽与直传模拟
+    const fileInput = document.getElementById("upload-files");
+    const dropzone = document.getElementById("dropzone");
+    const dropLabel = document.getElementById("dropzone-label");
+
+    fileInput.addEventListener("change", () => {
+      const n = fileInput.files.length;
+      dropLabel.textContent = n > 0 ? `已选择 ${n} 个 STEP 文件（${fileInput.files[0].name}${n > 1 ? " 等" : ""}）` : "拖拽 .stp / .step 到此处，或点击浏览文件";
+    });
+    ["dragenter", "dragover"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("dragover"); }));
+    ["dragleave", "drop"].forEach((ev) => dropzone.addEventListener(ev, () => dropzone.classList.remove("dragover")));
+
+    document.getElementById("upload-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const entSelect = document.getElementById("upload-enterprise");
+      const entName = entSelect.options[entSelect.selectedIndex]?.text || "一叶知秋";
+      const nextId = Math.max(...models.map((m) => m.id)) + 1;
+      const fileName = fileInput.files[0]?.name?.replace(/\.(stp|step)$/i, "") || `NEW-PART-0${nextId}`;
+      models.unshift({
+        id: nextId, name: fileName.toUpperCase(), enterprise: entName, status: "INDEXING",
+        md5: Math.random().toString(16).slice(2).padEnd(32, "a").slice(0, 32),
+        uploaded: "2026/12/02 16:00:00", indexed: "", uploader: "admin", uploaderId: "#1",
+        ver: "1.0.0", hits: 0, diag: "直传索引中", bbox: "计算中…", faces: 0, pmi: "解析中"
+      });
+      renderTable();
+      showToast(`已直传 ${fileName.toUpperCase()} 至「${entName}」并进入索引`);
+    });
+
+    // 顶部主模式切换（三维对比工作台 / 管理后台）
+    const modeTabs = [document.getElementById("mode-workbench"), document.getElementById("mode-admin")];
+    const panels = {
+      "mode-workbench": document.getElementById("panel-workbench"),
+      "mode-admin": document.getElementById("panel-admin")
+    };
+    modeTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        modeTabs.forEach((t) => {
+          const active = t === tab;
+          t.setAttribute("aria-selected", String(active));
+          panels[t.id].hidden = !active;
+        });
+      });
+    });
+
+    // 二级子导航切换提示
+    document.querySelectorAll(".subnav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".subnav button").forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+        if (btn.dataset.sub !== "models") {
+          showToast(`已切换至「${btn.textContent.trim()}」（当前原型聚焦模型与审核页）`);
+        }
+      });
+    });
+
+    renderTable();
+  </script>
+</body>
+</html>

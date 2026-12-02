@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>风格 A2 · Apple Titanium 原色钛金属精密工业风 — STEP 模型相似度平台</title>
+  <style>
+    /* ==========================================
+       风格 A2：Apple Titanium Precision（原色钛金属精密工业风）
+       灵感：iPhone Pro 钛金属官网 × Apple Watch Ultra 安全橙 × 精密 CAD 铭牌
+       ========================================== */
+    :root {
+      --bg-titanium: #eae7e0;
+      --bg-ceramic: #faf9f6;
+      --bg-plate: #f2efe9;
+      --text-ink: #161618;
+      --text-secondary: #4a4945;
+      --text-muted: #76746e;
+      --border-metal: #d5d1c8;
+      --border-strong: #bdb8ad;
+      --obsidian: #161618;
+      --obsidian-hover: #2c2c30;
+      --ultra-orange: #ea580c;
+      --ultra-orange-soft: rgba(234, 88, 12, 0.11);
+      --green-bg: rgba(21, 128, 61, 0.10);
+      --green-text: #166534;
+      --blue-bg: rgba(29, 78, 216, 0.09);
+      --blue-text: #1e40af;
+      --red-bg: rgba(185, 28, 28, 0.10);
+      --red-text: #991b1b;
+      --shadow-machined:
+        0 10px 28px -14px rgba(22, 22, 24, 0.18),
+        0 1px 2px rgba(22, 22, 24, 0.06),
+        inset 0 1px 0 #ffffff;
+      --radius-xl: 18px;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-pill: 999px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --ease-pro: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-padding-top: 80px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-ink);
+      /* 原色钛金属底色 + 精密 CAD 毫米点阵微纹理 */
+      background-color: var(--bg-titanium);
+      background-image:
+        radial-gradient(rgba(22, 22, 24, 0.085) 1px, transparent 1px),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, transparent 280px);
+      background-size: 24px 24px, 100% 100%;
+    }
+
+    :focus-visible { outline: 2px solid var(--ultra-orange); outline-offset: 2px; }
+    button, input, select { font: inherit; }
+
+    /* ==========================================
+       拉丝钛金属顶栏
+       ========================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 66px;
+      background: linear-gradient(180deg, rgba(250, 249, 246, 0.90) 0%, rgba(238, 235, 228, 0.86) 100%);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      border-bottom: 1px solid var(--border-metal);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .topbar-inner {
+      max-width: 1360px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 28px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-ink);
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--obsidian);
+      color: #faf9f6;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 12px rgba(22, 22, 24, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .brand-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .brand-spec {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border: 1px solid var(--border-metal);
+      background: var(--bg-ceramic);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    /* 阳极氧化分段控制器 */
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 11px;
+      background: #dedad1;
+      border: 1px solid var(--border-metal);
+      box-shadow: inset 0 1px 3px rgba(22, 22, 24, 0.10);
+      gap: 3px;
+    }
+
+    .segmented button {
+      position: relative;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 6px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s var(--ease-pro);
+    }
+
+    .segmented button[aria-selected="true"] {
+      background: var(--obsidian);
+      color: #faf9f6;
+      box-shadow: 0 3px 10px rgba(22, 22, 24, 0.22);
+    }
+
+    .segmented button[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 18px;
+      inset-block-end: 2px;
+      border-block-end: 2px solid var(--ultra-orange);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .telemetry-tag {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: var(--bg-ceramic);
+      border: 1px solid var(--border-metal);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot-ok {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #16a34a;
+    }
+
+    .avatar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 11px 3px 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border-metal);
+      background: var(--bg-ceramic);
+      color: var(--text-ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .avatar-sq {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--obsidian);
+      color: #faf9f6;
+      font-size: 11.5px;
+      display: grid;
+      place-items: center;
+    }
+
+    /* ==========================================
+       主容器与二级精密导航条
+       ========================================== */
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px 28px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .subnav-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .subnav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--bg-ceramic);
+      border: 1px solid var(--border-metal);
+      box-shadow: var(--shadow-machined);
+    }
+
+    .subnav button {
+      position: relative;
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 7px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.18s var(--ease-pro);
+    }
+
+    .subnav button:hover {
+      background: var(--bg-plate);
+      color: var(--text-ink);
+    }
+
+    .subnav button[aria-selected="true"] {
+      background: var(--bg-plate);
+      color: var(--text-ink);
+    }
+
+    .subnav button[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 12px;
+      inset-block-end: 0;
+      border-block-end: 2.5px solid var(--ultra-orange);
+    }
+
+    .orange-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--ultra-orange);
+      color: #ffffff;
+    }
+
+    /* ==========================================
+       精密编号 Bento 指标板（01 / 02 / 03 / 04）
+       ========================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .machined-card {
+      background: var(--bg-ceramic);
+      border: 1px solid var(--border-metal);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-machined);
+    }
+
+    .kpi-card {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card.is-alert::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      background: var(--ultra-orange);
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .kpi-code {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .kpi-val {
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      color: var(--text-ink);
+    }
+
+    .kpi-bar {
+      height: 3px;
+      border-radius: 2px;
+      background: #e5e2da;
+      overflow: hidden;
+    }
+
+    .kpi-bar > i {
+      display: block;
+      height: 100%;
+      background: var(--obsidian);
+    }
+
+    .kpi-sub { font-size: 12px; color: var(--text-secondary); }
+
+    /* ==========================================
+       卡片内容与精密控件
+       ========================================== */
+    .section-card { padding: 24px 26px; }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e7e4dc;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .card-sub {
+      margin: 3px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--text-secondary);
+    }
+
+    .input, .ti-select {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-ink);
+      font-size: 13.5px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .input:focus, .ti-select:focus {
+      outline: none;
+      border-color: var(--obsidian);
+      box-shadow: 0 0 0 3px rgba(22, 22, 24, 0.10);
+    }
+
+    @supports (appearance: base-select) {
+      .ti-select, .ti-select::picker(select) { appearance: base-select; }
+      .ti-select { display: inline-flex; align-items: center; justify-content: space-between; min-inline-size: 148px; cursor: pointer; }
+      .ti-select::picker(select) {
+        background: var(--bg-ceramic);
+        border: 1px solid var(--border-strong);
+        border-radius: 10px;
+        padding: 4px;
+        box-shadow: 0 14px 32px rgba(22, 22, 24, 0.14);
+      }
+      .ti-select option { padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+      .ti-select option:hover { background: var(--bg-plate); }
+    }
+
+    /* 曜石黑与原色钛按钮 */
+    .btn {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(180deg, #ffffff 0%, #f1eee7 100%);
+      color: var(--text-ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      white-space: nowrap;
+      box-shadow: 0 1px 2px rgba(22, 22, 24, 0.06);
+      transition: all 0.16s var(--ease-pro);
+    }
+
+    .btn:hover:not(:disabled) { border-color: var(--obsidian); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-obsidian {
+      border-color: var(--obsidian);
+      background: linear-gradient(180deg, #27272a 0%, #161618 100%);
+      color: #faf9f6;
+      box-shadow: 0 6px 16px -4px rgba(22, 22, 24, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-obsidian:hover:not(:disabled) {
+      background: linear-gradient(180deg, #323236 0%, #1d1d20 100%);
+      transform: translateY(-1px);
+    }
+
+    .upload-row {
+      display: grid;
+      grid-template-columns: 220px 1fr auto;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .dropzone {
+      position: relative;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--radius-md);
+      border: 1.5px dashed #a8a397;
+      background: var(--bg-plate);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .dropzone:hover { border-color: var(--ultra-orange); background: #ffffff; }
+    .dropzone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #e7e4dc;
+    }
+
+    .review-bar {
+      margin: 14px 0 16px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: var(--bg-plate);
+      border: 1px solid var(--border-metal);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* ==========================================
+       精密工程表格
+       ========================================== */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(540px, 70vh);
+      container-type: inline-size;
+      border-radius: 12px;
+      border: 1px solid var(--border-metal);
+      background: #ffffff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      text-align: left;
+      --label-2: "模型名称"; --label-3: "所属企业"; --label-4: "状态";
+      --label-5: "MD5"; --label-6: "上传 / 入库"; --label-7: "上传人";
+      --label-8: "特征摘要"; --label-9: "命中"; --label-10: "诊断";
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #f4f2ec;
+    }
+
+    th {
+      padding: 11px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-metal);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 13px 14px;
+      border-bottom: 1px solid #eeebe3;
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #faf8f4; }
+    tbody tr.is-selected { background: rgba(234, 88, 12, 0.06); }
+
+    /* 仪器铭牌式状态徽章 */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .badge-approved { background: var(--green-bg); color: var(--green-text); border-color: rgba(22, 101, 52, 0.16); }
+    .badge-pending  { background: var(--ultra-orange-soft); color: #c2410c; border-color: rgba(234, 88, 12, 0.24); }
+    .badge-indexing { background: var(--blue-bg); color: var(--blue-text); border-color: rgba(30, 64, 175, 0.16); }
+    .badge-failed   { background: var(--red-bg); color: var(--red-text); border-color: rgba(153, 27, 27, 0.18); }
+    .badge-rejected { background: #eceae4; color: #57534e; border-color: #d6d3cb; }
+
+    .md5-btn {
+      border: 1px solid #e2dfd7;
+      background: #f7f5f0;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .md5-btn:hover { border-color: var(--obsidian); color: var(--text-ink); }
+
+    .feature-details summary {
+      cursor: pointer; list-style: none; display: inline-flex;
+      padding: 3px 8px; border-radius: 6px; font-family: var(--font-mono);
+      font-size: 11.5px; font-weight: 600; background: var(--bg-plate); border: 1px solid var(--border-metal);
+    }
+    .feature-details summary::-webkit-details-marker { display: none; }
+    .feature-pop {
+      margin-top: 8px; padding: 10px 12px; border-radius: 9px;
+      background: var(--bg-ceramic); border: 1px solid var(--border-metal);
+      font-size: 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; min-width: 200px;
+    }
+
+    @container (width < 760px) {
+      table, thead, tbody, tr, th, td { display: block; }
+      thead { display: none; }
+      tbody tr { margin: 12px; padding: 12px; border: 1px solid var(--border-metal); border-radius: 10px; }
+      td { padding: 7px 0; display: flex; justify-content: space-between; gap: 10px; }
+      td:nth-child(2)::before { content: var(--label-2); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(3)::before { content: var(--label-3); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(4)::before { content: var(--label-4); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(5)::before { content: var(--label-5); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(6)::before { content: var(--label-6); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(7)::before { content: var(--label-7); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(8)::before { content: var(--label-8); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(9)::before { content: var(--label-9); color: var(--text-muted); font-size: 12px; }
+      td:nth-child(10)::before { content: var(--label-10); color: var(--text-muted); font-size: 12px; }
+    }
+
+    .boundary-banner {
+      padding: 13px 18px;
+      border-radius: 12px;
+      background: #fff7ed;
+      border: 1px solid rgba(234, 88, 12, 0.35);
+      border-left: 4px solid var(--ultra-orange);
+      color: #7c2d12;
+      font-size: 13px;
+    }
+
+    .toast {
+      position: fixed; right: 24px; bottom: 24px; z-index: 60;
+      padding: 10px 16px; border-radius: 9px;
+      background: var(--obsidian); color: #faf9f6; font-size: 13px;
+      box-shadow: 0 12px 28px rgba(22, 22, 24, 0.28);
+      opacity: 0; transform: translateY(8px); pointer-events: none;
+      transition: all 0.2s var(--ease-pro);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .upload-row, .filter-grid { grid-template-columns: 1fr; }
+      .brand-spec, .telemetry-tag { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"></path>
+          </svg>
+        </span>
+        <span class="brand-title">STEP 模型相似度平台</span>
+        <span class="brand-spec">A2 · TITANIUM PRO</span>
+      </a>
+
+      <div class="segmented" role="tablist" aria-label="主工作模式切换">
+        <button type="button" id="mode-wb" role="tab" aria-selected="false">三维对比工作台</button>
+        <button type="button" id="mode-admin" role="tab" aria-selected="true">管理后台</button>
+      </div>
+
+      <div class="topbar-right">
+        <span class="telemetry-tag"><span class="dot-ok" aria-hidden="true"></span>OCCT 8.0 · READY</span>
+        <button type="button" class="avatar-btn">
+          <span class="avatar-sq" aria-hidden="true">AD</span>
+          <span>admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell" id="top">
+    <div id="panel-admin" role="tabpanel" aria-labelledby="mode-admin">
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="subnav-row">
+          <div class="subnav" role="tablist" aria-label="管理后台模块">
+            <button type="button" role="tab" aria-selected="true" data-sub="models">
+              模型与审核 <span class="orange-pill" id="pill-pending">02</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-sub="rules">规则配置</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="enterprises">企业</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="invites">邀请码</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="register">注册设置</button>
+            <button type="button" role="tab" aria-selected="false" data-sub="audit">审计日志</button>
+          </div>
+          <span class="telemetry-tag">ACTIVE FEATURE · v1.0.0</span>
+        </div>
+
+        <!-- 精密编号 Bento KPI -->
+        <section class="kpi-grid" aria-label="台账指标概览">
+          <article class="machined-card kpi-card">
+            <div class="kpi-top"><span>模型台账总量</span><span class="kpi-code">01 / TOTAL</span></div>
+            <div class="kpi-val" id="kpi-total">7</div>
+            <div class="kpi-bar"><i style="width:78%;"></i></div>
+            <div class="kpi-sub">跨 3 家隔离企业</div>
+          </article>
+          <article class="machined-card kpi-card is-alert">
+            <div class="kpi-top"><span>待人工审核</span><span class="kpi-code" style="color:var(--ultra-orange);">02 / QUEUE</span></div>
+            <div class="kpi-val" id="kpi-pending" style="color:var(--ultra-orange);">2</div>
+            <div class="kpi-bar"><i style="width:32%;background:var(--ultra-orange);"></i></div>
+            <div class="kpi-sub">等待放行进入几何索引</div>
+          </article>
+          <article class="machined-card kpi-card">
+            <div class="kpi-top"><span>已入库可检索</span><span class="kpi-code">03 / INDEXED</span></div>
+            <div class="kpi-val" id="kpi-approved">3</div>
+            <div class="kpi-bar"><i style="width:62%;background:#166534;"></i></div>
+            <div class="kpi-sub">已完成 GLB 与 D1–D7 特征</div>
+          </article>
+          <article class="machined-card kpi-card">
+            <div class="kpi-top"><span>累计检索命中</span><span class="kpi-code">04 / HITS</span></div>
+            <div class="kpi-val">18</div>
+            <div class="kpi-bar"><i style="width:86%;"></i></div>
+            <div class="kpi-sub">平均匹配耗时 1.4s</div>
+          </article>
+        </section>
+
+        <!-- 管理员直传 -->
+        <section class="machined-card section-card" aria-labelledby="up-h">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="up-h">管理员直传</h2>
+              <p class="card-sub">选择目标企业并导入 .stp / .step 零件，自动统一毫米单位并进入特征索引</p>
+            </div>
+            <span class="kpi-code">BATCH INGESTION</span>
+          </div>
+          <form class="upload-row" id="upload-form">
+            <div class="field">
+              <label for="up-ent">入库企业</label>
+              <select id="up-ent" class="ti-select" required>
+                <option value="一叶知秋" selected>一叶知秋</option>
+                <option value="精工智造">精工智造</option>
+                <option value="华东精密模具">华东精密模具</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="up-file">STEP 文件</label>
+              <div class="dropzone">
+                <input id="up-file" type="file" accept=".stp,.step" multiple />
+                <span id="up-label" style="font-size:13px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">拖拽 .stp / .step 到此处，或点击选择</span>
+                <span class="kpi-code" style="color:var(--ultra-orange);">MULTI-FILE</span>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-obsidian">上传并进入索引</button>
+          </form>
+        </section>
+
+        <!-- 模型台账与审核 -->
+        <section class="machined-card section-card" aria-labelledby="ledger-h">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="ledger-h">模型台账与审核</h2>
+              <p class="card-sub">按企业隔离呈现五态台账；勾选「待审核」记录执行批量审核入库</p>
+            </div>
+            <button type="button" class="btn" id="btn-refresh" style="height:34px;">刷新台账</button>
+          </div>
+
+          <form class="filter-grid" id="filter-form">
+            <div class="field">
+              <label for="f-status">状态</label>
+              <select id="f-status" class="ti-select">
+                <option value="">全部状态</option>
+                <option value="PENDING">待审核</option>
+                <option value="INDEXING">索引中</option>
+                <option value="APPROVED">已入库</option>
+                <option value="PARSE_FAILED">解析失败</option>
+                <option value="REJECTED">已驳回</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-ent">所属企业</label>
+              <select id="f-ent" class="ti-select">
+                <option value="">全部企业</option>
+                <option value="一叶知秋">一叶知秋</option>
+                <option value="精工智造">精工智造</option>
+                <option value="华东精密模具">华东精密模具</option>
+              </select>
+            </div>
+            <div class="field"><label for="f-name">模型名称</label><input id="f-name" class="input" placeholder="PLATE-001" /></div>
+            <div class="field"><label for="f-md5">MD5</label><input id="f-md5" class="input" placeholder="哈希前缀" /></div>
+            <div class="field"><label for="f-up">上传人编号</label><input id="f-up" class="input" placeholder="cs2 / #5" /></div>
+            <button type="submit" class="btn">筛选</button>
+          </form>
+
+          <div class="review-bar">
+            <form id="review-form" style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;">
+              <label for="rev-act" style="font-size:12px;font-weight:600;color:var(--text-secondary);">审核决定</label>
+              <select id="rev-act" class="ti-select" style="height:34px;">
+                <option value="approve">通过并进入索引</option>
+                <option value="reject">驳回</option>
+              </select>
+              <label id="demo-wrap" style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                <input type="checkbox" style="accent-color:var(--ultra-orange);width:16px;height:16px;" /> 设为公开演示模型
+              </label>
+              <input id="rev-reason" class="input" style="height:34px;width:200px;display:none;" placeholder="请输入驳回原因…" />
+              <button type="submit" class="btn btn-obsidian" id="btn-rev" style="height:34px;" disabled>提交审核（0 件）</button>
+            </form>
+            <span id="sel-live" role="status" aria-atomic="true" class="kpi-code">NO ITEMS SELECTED</span>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="ledger-h" class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:40px;"><input type="checkbox" id="sel-all" aria-label="全选待审核模型" /></th>
+                  <th>模型名称</th><th>所属企业</th><th>状态</th><th>MD5</th>
+                  <th>上传 / 入库日期</th><th>上传人</th><th>特征摘要</th><th>命中次数</th><th>诊断</th>
+                </tr>
+              </thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div id="panel-wb" role="tabpanel" aria-labelledby="mode-wb" hidden>
+      <div style="display:flex;flex-direction:column;gap:18px;">
+        <div class="boundary-banner" role="note">
+          <strong>工程边界提示：</strong>相似度分数仅用于检索、排序和差异辅助检查，不能单独等同于工程替代放行结论；最终采用须由工程负责人确认。
+        </div>
+        <section class="machined-card section-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">三维叠加检查视口（Titanium Precision 工程蓝图模式）</h2>
+              <p class="card-sub">PLATE-001 vs 查询件 · 24 初值右手系刚体配准 · P95 双向偏差 0.14 mm</p>
+            </div>
+            <span class="badge badge-approved"><span class="badge-dot"></span>综合相似度 94.6%</span>
+          </div>
+          <div style="height:380px;border-radius:12px;background-color:#f2efe9;background-image:radial-gradient(rgba(22,22,24,0.12) 1px,transparent 1px);background-size:20px 20px;border:1px solid var(--border-metal);display:grid;place-items:center;">
+            <svg width="260" height="210" viewBox="0 0 260 210" fill="none" aria-hidden="true">
+              <polygon points="130,20 226,68 226,154 130,200 34,154 34,68" fill="rgba(22,22,24,0.06)" stroke="#161618" stroke-width="2.2" />
+              <polygon points="130,34 210,74 210,148 130,188 50,148 50,74" fill="rgba(234,88,12,0.08)" stroke="#ea580c" stroke-width="1.6" stroke-dasharray="6 4" />
+              <line x1="130" y1="20" x2="130" y2="200" stroke="rgba(22,22,24,0.35)" />
+            </svg>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    let models = [
+      { id: 1, name: "PLATE-001", enterprise: "一叶知秋", status: "APPROVED", md5: "c0334d1ee3b7b2a110aa86e87214a409", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:45:53", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 6, diag: "—", bbox: "120×80×12 mm", faces: 42, pmi: "无 PMI" },
+      { id: 2, name: "PLATE-002", enterprise: "一叶知秋", status: "APPROVED", md5: "f34b0099912381390c03b0acf0e0dd88", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:46:18", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 5, diag: "—", bbox: "120×80×14 mm", faces: 44, pmi: "无 PMI" },
+      { id: 3, name: "PLATE-003", enterprise: "一叶知秋", status: "APPROVED", md5: "1181c7a0f519ab9591045a16e107add3", uploaded: "2026/11/29 09:43:24", indexed: "2026/11/29 09:46:18", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 4, diag: "—", bbox: "150×90×10 mm", faces: 38, pmi: "材料 Q235" },
+      { id: 4, name: "PLATE-004", enterprise: "一叶知秋", status: "PENDING",  md5: "7853540315bf705dac872c97138a4c58", uploaded: "2026/11/29 09:43:24", indexed: "", uploader: "cs2", uid: "#5", ver: "1.0.0", hits: 0, diag: "等待审核", bbox: "120×80×12 mm", faces: 42, pmi: "无 PMI" },
+      { id: 5, name: "PLATE-005", enterprise: "精工智造", status: "PENDING",  md5: "b750a333c12f0b5467744987c43c206d", uploaded: "2026/11/29 09:43:24", indexed: "", uploader: "eng_li", uid: "#8", ver: "1.0.0", hits: 0, diag: "等待审核", bbox: "210×140×25 mm", faces: 86, pmi: "含公差标注" },
+      { id: 6, name: "BRACKET-09", enterprise: "华东精密模具", status: "INDEXING", md5: "99a4c8d70e5f44b19a21f30c66d11e02", uploaded: "2026/12/01 14:12:08", indexed: "", uploader: "mold_01", uid: "#12", ver: "1.0.0", hits: 0, diag: "OCCT 提取中", bbox: "88×64×45 mm", faces: 124, pmi: "解析中" },
+      { id: 7, name: "HOUSING-ERR", enterprise: "精工智造", status: "PARSE_FAILED", md5: "4e19b0c27d8a3f90b211a847cc0912fa", uploaded: "2026/12/01 16:05:41", indexed: "", uploader: "eng_li", uid: "#8", ver: "—", hits: 3, diag: "无效实体壳体", bbox: "—", faces: 0, pmi: "—" }
+    ];
+    const stMap = {
+      APPROVED: ["已入库", "badge-approved"], PENDING: ["待审核", "badge-pending"],
+      INDEXING: ["索引中", "badge-indexing"], PARSE_FAILED: ["解析失败", "badge-failed"], REJECTED: ["已驳回", "badge-rejected"]
+    };
+    const selected = new Set();
+    const tbody = document.getElementById("tbody");
+    const toast = document.getElementById("toast");
+
+    function tip(msg) {
+      toast.textContent = msg; toast.classList.add("show");
+      clearTimeout(tip._t); tip._t = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function filtered() {
+      const s = document.getElementById("f-status").value;
+      const e = document.getElementById("f-ent").value;
+      const n = document.getElementById("f-name").value.trim().toLowerCase();
+      const m = document.getElementById("f-md5").value.trim().toLowerCase();
+      const u = document.getElementById("f-up").value.trim().toLowerCase();
+      return models.filter((x) => (!s || x.status === s) && (!e || x.enterprise === e) &&
+        (!n || x.name.toLowerCase().includes(n)) && (!m || x.md5.includes(m)) &&
+        (!u || x.uploader.includes(u) || x.uid.includes(u)));
+    }
+
+    function render() {
+      const rows = filtered();
+      const pAll = models.filter((x) => x.status === "PENDING").length;
+      const aAll = models.filter((x) => x.status === "APPROVED").length;
+      document.getElementById("kpi-total").textContent = models.length;
+      document.getElementById("kpi-pending").textContent = pAll;
+      document.getElementById("kpi-approved").textContent = aAll;
+      document.getElementById("pill-pending").textContent = String(pAll).padStart(2, "0");
+
+      tbody.innerHTML = rows.map((x) => {
+        const [lbl, cls] = stMap[x.status];
+        const ok = x.status === "PENDING";
+        const chk = selected.has(x.id);
+        return `<tr class="${chk ? "is-selected" : ""}">
+          <td><input type="checkbox" data-id="${x.id}" ${chk ? "checked" : ""} ${ok ? "" : "disabled"} style="width:16px;height:16px;accent-color:var(--ultra-orange);" aria-label="勾选 ${x.name}" /></td>
+          <td><strong>${x.name}</strong><div style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted);">#${x.id}</div></td>
+          <td>${x.enterprise}</td>
+          <td><span class="badge ${cls}"><span class="badge-dot"></span>${lbl}</span></td>
+          <td><button type="button" class="md5-btn" data-md5="${x.md5}">${x.md5.slice(0, 14)}…${x.md5.slice(-5)}</button></td>
+          <td style="font-variant-numeric:tabular-nums;">${x.uploaded}<div style="font-size:12px;color:var(--text-muted);">${x.indexed ? "入库 " + x.indexed : "尚未入库"}</div></td>
+          <td>${x.uploader}<div style="font-size:12px;color:var(--text-muted);">${x.uid}</div></td>
+          <td><details class="feature-details"><summary>▸ ${x.ver}</summary><div class="feature-pop"><span>包围盒</span><strong>${x.bbox}</strong><span>面数</span><strong>${x.faces}</strong><span>PMI</span><strong>${x.pmi}</strong></div></details></td>
+          <td style="font-variant-numeric:tabular-nums;font-weight:700;">${x.hits}</td>
+          <td style="color:var(--text-muted);">${x.diag}</td>
+        </tr>`;
+      }).join("");
+
+      const pv = rows.filter((x) => x.status === "PENDING");
+      document.getElementById("sel-all").checked = pv.length > 0 && pv.every((x) => selected.has(x.id));
+      const b = document.getElementById("btn-rev");
+      b.disabled = selected.size === 0;
+      b.textContent = `提交审核（${selected.size} 件）`;
+      document.getElementById("sel-live").textContent = selected.size ? `SELECTED · ${selected.size} ITEM(S)` : "NO ITEMS SELECTED";
+    }
+
+    tbody.addEventListener("change", (e) => {
+      const cb = e.target.closest('input[data-id]'); if (!cb) return;
+      cb.checked ? selected.add(+cb.dataset.id) : selected.delete(+cb.dataset.id);
+      render();
+    });
+    tbody.addEventListener("click", (e) => {
+      const b = e.target.closest(".md5-btn"); if (!b) return;
+      navigator.clipboard?.writeText(b.dataset.md5); tip("已复制完整 MD5");
+    });
+    document.getElementById("sel-all").addEventListener("change", (e) => {
+      filtered().filter((x) => x.status === "PENDING").forEach((x) => e.target.checked ? selected.add(x.id) : selected.delete(x.id));
+      render();
+    });
+    document.getElementById("filter-form").addEventListener("submit", (e) => { e.preventDefault(); render(); tip("已按条件筛选"); });
+    document.getElementById("btn-refresh").addEventListener("click", () => { render(); tip("台账已刷新"); });
+    document.getElementById("rev-act").addEventListener("change", (e) => {
+      const r = e.target.value === "reject";
+      document.getElementById("demo-wrap").style.display = r ? "none" : "inline-flex";
+      document.getElementById("rev-reason").style.display = r ? "inline-block" : "none";
+    });
+    document.getElementById("review-form").addEventListener("submit", (e) => {
+      e.preventDefault(); if (!selected.size) return;
+      const act = document.getElementById("rev-act").value; const n = selected.size;
+      models.forEach((x) => { if (selected.has(x.id)) { x.status = act === "approve" ? "INDEXING" : "REJECTED"; x.diag = act === "approve" ? "OCCT 提取中" : "已驳回"; } });
+      selected.clear(); render(); tip(act === "approve" ? `已通过 ${n} 件并进入索引` : `已驳回 ${n} 件`);
+    });
+    document.getElementById("up-file").addEventListener("change", (e) => {
+      const f = e.target.files;
+      document.getElementById("up-label").textContent = f.length ? `已选 ${f.length} 个文件（${f[0].name}）` : "拖拽 .stp / .step 到此处，或点击选择";
+    });
+    document.getElementById("upload-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const ent = document.getElementById("up-ent").value;
+      const id = Math.max(...models.map((x) => x.id)) + 1;
+      const fn = (document.getElementById("up-file").files[0]?.name?.replace(/\.(stp|step)$/i, "") || `TI-PART-0${id}`).toUpperCase();
+      models.unshift({ id, name: fn, enterprise: ent, status: "INDEXING", md5: Math.random().toString(16).slice(2).padEnd(32, "b").slice(0, 32), uploaded: "2026/12/02 16:18:00", indexed: "", uploader: "admin", uid: "#1", ver: "1.0.0", hits: 0, diag: "直传索引中", bbox: "计算中", faces: 0, pmi: "解析中" });
+      render(); tip(`已直传 ${fn} 至「${ent}」`);
+    });
+    ["mode-wb", "mode-admin"].forEach((id) => {
+      document.getElementById(id).addEventListener("click", () => {
+        const isAdm = id === "mode-admin";
+        document.getElementById("mode-admin").setAttribute("aria-selected", String(isAdm));
+        document.getElementById("mode-wb").setAttribute("aria-selected", String(!isAdm));
+        document.getElementById("panel-admin").hidden = !isAdm;
+        document.getElementById("panel-wb").hidden = isAdm;
+      });
+    });
+    document.querySelectorAll(".subnav button").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".subnav button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      if (b.dataset.sub !== "models") tip(`已切换至「${b.textContent.trim()}」`);
+    }));
+    render();
+  </script>
+</body>
+</html>

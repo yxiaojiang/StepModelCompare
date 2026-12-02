@@ -1,0 +1,248 @@
+/* 管理后台与台账页面复用浅瓷主题变量，并为主导航与后台 Tab 提供经典滑动切换动画。 */
+.layout[hidden] { display: none; }
+.platform-nav, .admin-tabs {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.platform-nav {
+  justify-self: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border-radius: 12px;
+  background: var(--topbar-pill);
+  border: 1px solid var(--topbar-border);
+}
+.platform-nav button, .admin-tabs button {
+  position: relative;
+  z-index: 1;
+  padding: 0.46rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--topbar-muted);
+  font-weight: 600;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.platform-nav button:hover:not([aria-current]) { color: var(--topbar-ink); }
+.platform-nav button[aria-current] {
+  color: var(--accent);
+  anchor-name: --active-main-nav;
+}
+.platform-nav::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  position-anchor: --active-main-nav;
+  inset-block-start: anchor(top);
+  inset-block-end: anchor(bottom);
+  inset-inline-start: anchor(self-start);
+  inset-inline-end: anchor(self-end);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.12);
+}
+
+.admin-tabs {
+  padding: 0.38rem;
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: 13px;
+  box-shadow: var(--shadow-sm);
+}
+.admin-tabs button { color: var(--muted); }
+.admin-tabs button:hover:not([aria-current]) { color: var(--ink); }
+.admin-tabs button[aria-current] {
+  color: var(--accent);
+  anchor-name: --active-admin-tab;
+}
+.admin-tabs::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  position-anchor: --active-admin-tab;
+  inset-block-start: anchor(top);
+  inset-block-end: anchor(bottom);
+  inset-inline-start: anchor(self-start);
+  inset-inline-end: anchor(self-end);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .platform-nav::before,
+  .admin-tabs::before {
+    will-change: inset;
+    transition: inset 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .tab-panel-stage:not([hidden]) {
+    animation: tab-panel-slide 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+@keyframes tab-panel-slide {
+  from { opacity: 0.9; transform: translateX(5px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* 不支持 CSS Anchor Positioning 的旧浏览器静态回退。 */
+@supports not (position-anchor: --active-main-nav) {
+  .platform-nav::before,
+  .admin-tabs::before { content: none; }
+  .platform-nav button[aria-current] {
+    background: var(--surface);
+    border-color: var(--outline);
+  }
+  .admin-tabs button[aria-current] {
+    background: var(--accent-soft);
+    border-color: rgba(37, 99, 235, 0.22);
+  }
+}
+
+.platform-stack { display: grid; gap: 1.15rem; min-width: 0; }
+.platform-card {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.35rem);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.platform-heading, .platform-pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.platform-card > .platform-heading { justify-content: space-between; }
+.platform-pager { color: var(--muted); font-size: 0.85rem; }
+.platform-form { display: grid; gap: 0.9rem; }
+.platform-form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.platform-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.85rem;
+}
+.platform-form label {
+  display: grid;
+  gap: 0.32rem;
+  font-size: 0.85rem;
+  font-weight: 550;
+  color: var(--ink);
+  min-width: 0;
+}
+.platform-form input:not([type="checkbox"]), .platform-form select {
+  width: 100%;
+  min-height: 2.4rem;
+  border: 1px solid var(--outline-strong);
+  border-radius: var(--radius-control);
+  padding: 0.42rem 0.65rem;
+  background: var(--surface-subtle);
+  font: inherit;
+  color: var(--ink);
+}
+.platform-form input:not([type="checkbox"]):focus, .platform-form select:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.platform-form-inline select, .platform-form input[type="file"] { max-width: min(100%, 22rem); }
+.platform-form .platform-check { display: flex; align-items: center; min-height: 2.4rem; }
+.platform-card input[type="checkbox"] { accent-color: var(--accent); }
+.platform-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+.platform-form legend { padding-inline: 0.45rem; font-size: 0.88rem; font-weight: 700; color: var(--ink); }
+.platform-form output { display: block; margin-top: 0.65rem; font-weight: 650; font-size: 0.85rem; }
+.weight-valid { color: var(--success-ink); }
+.review-form { border-top: 1px solid var(--outline); padding-top: 0.9rem; }
+.platform-feedback {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-control);
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.platform-feedback ul { padding-left: 1.3rem; margin-top: 0.35rem; }
+.platform-feedback summary, .feature-detail summary { cursor: pointer; }
+
+.platform-table-wrap { overflow-x: auto; border: 1px solid var(--outline); border-radius: 12px; }
+.platform-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+.platform-table :is(th, td) { padding: 0.65rem 0.78rem; vertical-align: middle; }
+.platform-table th { background: var(--surface-subtle); color: var(--muted); font-weight: 650; white-space: nowrap; }
+.platform-table td { border-top: 1px solid var(--outline); max-width: 18rem; overflow-wrap: anywhere; }
+.platform-table tbody tr:hover td { background: var(--surface-hover); }
+.platform-table small { display: block; margin-top: 0.22rem; color: var(--muted); }
+.platform-table .row-actions { min-width: 10.5rem; white-space: nowrap; }
+.row-actions button { margin: 0.12rem 0.35rem 0.12rem 0; vertical-align: middle; }
+.row-actions button:last-child { margin-right: 0; }
+.platform-card .outline-button { padding: 0.45rem 0.72rem; }
+.platform-card .outline-button:disabled { opacity: 0.5; }
+.feature-detail { min-width: 6rem; }
+.feature-detail pre {
+  max-width: 18rem;
+  max-height: 14rem;
+  overflow: auto;
+  font-size: 0.79rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.model-status {
+  display: inline-block;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  font-weight: 650;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+}
+.model-status.pending { color: var(--warn-ink); background: var(--warn-bg); }
+.model-status.approved { color: var(--success-ink); background: var(--success-bg); }
+.model-status.parse_failed, .model-status.rejected { color: var(--error-ink); background: var(--error-bg); }
+
+.auth-tabs { margin-bottom: 1rem; }
+.auth-tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  anchor-name: --active-auth-tab;
+}
+.auth-tabs::before { position-anchor: --active-auth-tab; }
+@supports not (position-anchor: --active-auth-tab) {
+  .auth-tabs button[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: rgba(37, 99, 235, 0.22);
+  }
+}
+.captcha-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.captcha-controls img { border: 1px solid var(--outline); border-radius: 8px; }
+.registration-settings { justify-items: start; }
+
+@media (max-width: 900px) {
+  .topbar-inner {
+    grid-template-columns: 1fr auto;
+    padding-block: 0.65rem;
+  }
+  .platform-nav {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
