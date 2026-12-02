@@ -19,9 +19,9 @@ class Settings(BaseSettings):
 
     database_url: SecretStr = SecretStr("postgresql+psycopg://localhost/step_platform")
     max_refine_k: PositiveInt = 50
-    compare_job_timeout: PositiveInt = 120
+    compare_job_timeout: PositiveInt = 300
     queue_wait_timeout: PositiveInt = 60
-    reaper_ttl: PositiveInt = 211
+    reaper_ttl: PositiveInt = 391
     sync_wait_timeout: float = Field(default=25, ge=0, le=30)
     default_top_n: PositiveInt = 5
     max_queue_depth: PositiveInt = 32
@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     captcha_ttl: int = Field(default=120, gt=0, le=600)
     captcha_capacity: int = Field(default=1024, gt=0, le=16384)
     upload_max_attempts: PositiveInt = 30
-    jwt_ttl: PositiveInt = 3600
+    jwt_ttl: PositiveInt = 86400
     model_vault: str | None = None
     max_upload_request_bytes: PositiveInt = 256_000_000
     max_top_n: PositiveInt = 50

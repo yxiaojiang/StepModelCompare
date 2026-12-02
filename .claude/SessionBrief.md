@@ -13,9 +13,10 @@
   - 鉴权缓存与即时失效：`users.auth_version` + 有界 LRU/TTL 内存缓存（仅缓成功项，键 `HMAC-SHA256(pepper, uid:auth_version:pwd)`）+ 改密/禁用/锁定/改权递增 `auth_version` + 未命中前 IP+账号双限流。
   - 版本化特征：`model_features(model_id, feature_version, ...)` + `active_feature_version` 全局指针，升级全库就绪并增量补齐后再原子切换；首期不跨企业共享底层几何缓存。
 - **前端选型**：用户于 2026-11-28 确定使用 React，三维查看器采用本地打包的 Three.js。
-- **Git 现状**：当前在 `feat/platform-v1` 分支，`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
+- **Git 现状**：`feat/platform-v1` 已保留并合并入 `main`，已从 `main` 切出新分支 `apple-ui` 准备实施前端 Apple Liquid Glass 视觉与交互升级；`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
+- **前端 UI 改版方案已定稿**：用户已确认采用 [apple-a1-liquid-glass.html](../Docs/ui-prototypes/apple-a1-liquid-glass.html)（Apple Liquid Glass 液态流光玻璃精修版：极光弥散光场 + 悬浮液态毛玻璃顶栏/卡片 + 顶栏与二级 Tab 液态滑动胶囊动效 + 液态玻璃账户弹窗菜单与 Select + SF Pro/PingFang SC/Inter/Noto Sans SC 苹果风字体栈 + 原生 120% 舒展呼吸比例，16px 正文 / 46px 控件 / 1500px 宽画布）。
 - **本地闭环**：STEP-PLAT-008～010 已全部独立审核通过并归档。STEP-PLAT-010 本机 PostgreSQL 18.7 后端 77/77、前端 7/7，双客户端与 Chrome/Edge 端到端冒烟由执行者完成。见 [审核归档](../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md) · [有效延期项](../CRDocs/DEFERRED.md)。
-- **一键本地部署已跑通**：新增根目录 `deploy.bat` + `Tools/Scripts/DeployPanelServer.py` / `DeployPanel.html` 图形化部署面板，用户已在本机完成 PostgreSQL 18 + Nginx 一键部署至 `Deploy/`（已加入 `.gitignore`），工作台访问与管理员登录操作实测通过。
+- **一键本地部署与构建面板**：根目录 `deploy.bat` + `Tools/Scripts/DeployPanelServer.py` / `DeployPanel.html` 一键部署面板及 `Tools/BuildPanel.bat` 构建面板已就位，本机 PostgreSQL 18 + Nginx 部署至 `Deploy/`（已加入 `.gitignore`）实测通过。
 
 ## 未决前提（阶段 1 签认冻结）
 - 客户 20–50 件真实 `.stp` 样本盘点（协议、语义 PMI 可读率、材料填写率、闭合/开壳/多实体占比、单件 OCCT 与单次 `igl` ICP 耗时）。
@@ -30,4 +31,5 @@
 - [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)
 
 ## 下一步
-客户样本和服务器清单到位后，执行样本盘点、正例集和目标环境契约签认，随后联调并完成现场六大验收。当前可按操作帮助使用本机仿真环境测试。
+1. 在 `apple-ui` 分支按定稿原型 [apple-a1-liquid-glass.html](../Docs/ui-prototypes/apple-a1-liquid-glass.html) 改造 `Platform/frontend/src/`（遵循 `Rules.md` 与 `CRDocs` 规范，跑通 `npm test` 与 `npm run build`）。
+2. 客户样本和服务器清单到位后，执行样本盘点、正例集和目标环境契约签认，随后联调并完成现场六大验收。

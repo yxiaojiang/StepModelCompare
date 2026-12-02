@@ -254,7 +254,7 @@ def install_workflow_routes(router, current_user, require_admin, password_user) 
         poll_url = f"/api/v1/client/compare/{job_id}" if source == "CLIENT_API" else f"/api/v1/compare/jobs/{job_id}"
         # 响应超时只结束 HTTP 等待，计算任务继续持有原始预占，结果只从数据库读取。
         deadline = monotonic() + settings.sync_wait_timeout
-        pending = {"job_id": job_id, "status": "QUEUED"}
+        pending = {"job_id": job_id, "status": "QUEUED", "progress": 5, "progress_text": "任务已入队，等待计算"}
         while options.mode != "async" and monotonic() < deadline:
             result = await run_in_threadpool(read_comparison, engine, actor, job_id, source)
             if result is None:

@@ -1,5 +1,58 @@
-// 工作台的同源 API 客户端。仅在请求头传递内存中的 Bearer 令牌。
+// 工作台的同源 API 客户端与单标签页独立会话存储。令牌仅通过请求头传递，不跨标签页共享。
 const root = "/api/v1";
+const SESSION_STORAGE_KEY = "step_platform_tab_session_v1";
+const DEFAULT_SESSION_TTL_SECONDS = 86400;
+
+/** 从当前标签页的 sessionStorage 恢复未过期的登录会话；多标签页天然互相独立。 */
+export function loadTabSession(storage = typeof window !== "undefined" ? window.sessionStorage : null, now = Date.now()) {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || typeof data.access_token !== "string" || !data.access_token || !Number.isFinite(data.expires_at)) {
+      storage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    if (data.expires_at <= now) {
+      storage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/** 将登录会话写入当前标签页的 sessionStorage，并计算绝对过期时间戳（默认至少 24 小时）。 */
+export function saveTabSession(session, storage = typeof window !== "undefined" ? window.sessionStorage : null, now = Date.now()) {
+  const ttlSeconds = Number.isFinite(session?.expires_in) && session.expires_in > 0
+    ? session.expires_in
+    : DEFAULT_SESSION_TTL_SECONDS;
+  const normalized = {
+    ...session,
+    expires_in: ttlSeconds,
+    expires_at: Number.isFinite(session?.expires_at) ? session.expires_at : now + ttlSeconds * 1000,
+  };
+  if (storage) {
+    try {
+      storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(normalized));
+    } catch {
+      // 隐私模式或存储受限时降级为仅内存态，不影响当次使用。
+    }
+  }
+  return normalized;
+}
+
+/** 清除当前标签页的登录会话，不影响同一浏览器中其他标签页的登录账号。 */
+export function clearTabSession(storage = typeof window !== "undefined" ? window.sessionStorage : null) {
+  if (!storage) return;
+  try {
+    storage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // 忽略受限存储异常。
+  }
+}
 const int64Fields = new Set([
   "id", "actor_id", "enterprise_id", "existing_model_id", "invite_id", "job_id",
   "model_id", "rule_id", "storage_quota_mb", "target_id", "uploader_id",

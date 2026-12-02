@@ -139,24 +139,35 @@ function AuditLogs({ token, onExpired }) {
   </section>;
 }
 
-/** 挂载系统管理员的模型、规则、企业、邀请码与审计页面。 */
+/** 挂载系统管理员的模型、规则、企业、邀请码与审计页面。已访问过的子页保活隐藏，避免切换 Tab 时重复请求产生卡顿。 */
 export function Administration({ token, onExpired }) {
   const [tab, setTab] = useState("models");
+  const [visited, setVisited] = useState(() => new Set(["models"]));
   const [revision, setRevision] = useState(0);
   const enterprise = useEnterprises(token, onExpired, revision);
   const props = { token, onExpired, enterprises: enterprise.rows };
+
+  function switchTab(next) {
+    setTab(next);
+    setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+  }
+
   return <div className="platform-stack">
     <nav className="admin-tabs" aria-label="管理后台导航">
       {tabs.map(([key, label]) => <button key={key} type="button" aria-current={tab === key ? "page" : undefined}
-        onClick={() => setTab(key)}>{label}</button>)}
+        onClick={() => switchTab(key)}>{label}</button>)}
     </nav>
     {enterprise.error && <p className="operation-error" role="alert">企业选项加载失败。{enterprise.error}</p>}
-    {tab === "models" && <ModelLedger admin {...props} />}
-    {tab === "rules" && <RulesPage {...props} />}
-    {tab === "enterprises" && <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />}
-    {tab === "invites" && <Invites {...props} />}
-    {tab === "registration" && <RegistrationSettings token={token} onExpired={onExpired} />}
-    {tab === "audit" && <AuditLogs {...props} />}
+    {visited.has("models") && <div className="tab-panel-stage" hidden={tab !== "models"}><ModelLedger admin {...props} /></div>}
+    {visited.has("rules") && <div className="tab-panel-stage" hidden={tab !== "rules"}><RulesPage {...props} /></div>}
+    {visited.has("enterprises") && <div className="tab-panel-stage" hidden={tab !== "enterprises"}>
+      <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />
+    </div>}
+    {visited.has("invites") && <div className="tab-panel-stage" hidden={tab !== "invites"}><Invites {...props} /></div>}
+    {visited.has("registration") && <div className="tab-panel-stage" hidden={tab !== "registration"}>
+      <RegistrationSettings token={token} onExpired={onExpired} />
+    </div>}
+    {visited.has("audit") && <div className="tab-panel-stage" hidden={tab !== "audit"}><AuditLogs {...props} /></div>}
   </div>;
 }
 

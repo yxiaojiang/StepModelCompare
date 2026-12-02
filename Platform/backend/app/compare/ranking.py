@@ -9,10 +9,12 @@ from app.compare.scoring import score_features
 def rank_candidates(
     query: Mapping, candidates: Iterable[dict], rule: ComparisonRule, *,
     top_n: int, budget: int, refine: Callable[[dict], dict],
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> dict:
     """比较 query 与已授权 candidates，按 rule、top_n、budget 返回可靠榜、待复核和截断诊断。
 
-    refine 接收一个候选并返回几何门禁与测量。参数非法抛 ValueError，任务异常向上传播。
+    refine 接收一个候选并返回几何门禁与测量；on_progress(已完成数, 计划上限) 可选上报精排进度。
+    参数非法抛 ValueError，任务异常向上传播。
     """
     if min(top_n, budget) < 1:
         raise ValueError("可靠榜名额和精排预算须为正数")
@@ -38,6 +40,9 @@ def rank_candidates(
     termination = "exact_pruned" if weighted_d5 else "exact_no_d5"
     max_untested_upper = None
     skipped, pruned, attempts = [], [], 0
+    planned = min(len(work), budget, rule.max_refine_k)
+    if on_progress is not None:
+        on_progress(0, planned)
     for i, (upper, _, model_id, candidate, card) in enumerate(work):
         if len(best) == top_n:
             floor = best[-1]
@@ -57,6 +62,8 @@ def rank_candidates(
         # 几何门禁独立于 D5 权重。零权重候选仍要验证后才可成为可靠榜或剪枝依据。
         attempts += 1
         alignment = refine(candidate)
+        if on_progress is not None:
+            on_progress(attempts, planned)
         if alignment.get("overall"):
             card.apply_surface(alignment, rule)
         if alignment["needs_review"]:

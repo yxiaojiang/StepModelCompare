@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
 
 from app.compare.rule import ComparisonRule
-from app.compare.worker import CompareTaskError, run_ranked_compare_task
+from app.compare.worker import CompareTaskError, clear_job_progress, run_ranked_compare_task, set_job_progress
 from app.config import Settings
 from app.db.model_features import vault_path
 from app.db.models import CompareJob, TrialReservation
@@ -42,6 +42,7 @@ def _run(settings, pool, engine, vault, query, job_id, *, require_trial):
     preview = None
     published = False
     try:
+        set_job_progress(job_id, 8, "正在准备对比任务与可见候选范围…")
         with engine.connect() as connection:
             job = connection.execute(select(CompareJob).where(
                 CompareJob.id == job_id, CompareJob.status == "RUNNING",
@@ -76,7 +77,9 @@ def _run(settings, pool, engine, vault, query, job_id, *, require_trial):
         ranking = run_ranked_compare_task(
             settings, pool, engine, vault, query, candidate_ids, ComparisonRule.model_validate(snapshot["rule"]),
             feature_version=snapshot["feature_version"], top_n=snapshot.get("top_n"), query_glb_target=preview,
+            progress_callback=lambda percent, text: set_job_progress(job_id, percent, text),
         )
+        set_job_progress(job_id, 96, "正在保存对比结果…")
         rows = [
             {
                 "model_id": row["model_id"], "rank": row.get("rank"), "similarity_score": row["similarity_score"],
@@ -101,6 +104,7 @@ def _run(settings, pool, engine, vault, query, job_id, *, require_trial):
         finish_failed_compare(engine, job_id, "COMPARE_FAILED")
         raise
     finally:
+        clear_job_progress(job_id)
         if preview is not None and not published:
             try:
                 preview.unlink(missing_ok=True)

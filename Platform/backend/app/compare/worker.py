@@ -7,11 +7,38 @@ import multiprocessing as mp
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 from time import monotonic
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile
 
 from app.geometry_engine.step_input import StepError
+
+# ---- 运行中任务的实时进度内存表（仅存活于单任务生命周期内，终结时释放） ----
+_PROGRESS_LOCK = Lock()
+_JOB_PROGRESS: dict[int, tuple[int, str]] = {}
+_MAX_PROGRESS_ENTRIES = 512
+
+
+def set_job_progress(job_id: int, percent: int, text: str) -> None:
+    """记录对比任务当前百分比（0–100）与阶段文案，供轮询接口即时返回。"""
+    clamped = max(0, min(100, int(percent)))
+    with _PROGRESS_LOCK:
+        if len(_JOB_PROGRESS) >= _MAX_PROGRESS_ENTRIES and job_id not in _JOB_PROGRESS:
+            _JOB_PROGRESS.pop(next(iter(_JOB_PROGRESS)), None)
+        _JOB_PROGRESS[job_id] = (clamped, text)
+
+
+def get_job_progress(job_id: int) -> tuple[int, str] | None:
+    """读取运行中任务的最新进度元组 (percent, text)，无记录时返回 None。"""
+    with _PROGRESS_LOCK:
+        return _JOB_PROGRESS.get(job_id)
+
+
+def clear_job_progress(job_id: int) -> None:
+    """任务完成或失败后清理进度缓存，防止长时间运行累积内存。"""
+    with _PROGRESS_LOCK:
+        _JOB_PROGRESS.pop(job_id, None)
 
 if TYPE_CHECKING:
     from igl import AABB
@@ -83,12 +110,14 @@ def run_ranked_compare_task(
     query: Path, candidate_ids: Iterable[int], rule: "ComparisonRule", *,
     top_n: int | None = None, feature_version: str | None = None, query_payload: dict | None = None,
     query_glb_target: Path | None = None,
+    progress_callback: Callable[[int, str], None] | None = None,
 ) -> dict:
     """用单个版本精排已授权 candidate_ids，返回可靠榜、待复核、剪枝和截断诊断。
 
     query 是受信暂存 STEP；传入 query_payload 时 query 为该版本受信 NPZ，可按新规则直接重算。
     engine 提供版本与候选，vault 解析缓存路径，rule 是本次规则。top_n 和 feature_version 可覆写
     本次名额和已固定的版本快照。query_glb_target 可在解析 STEP 时一并导出预览；复用 NPZ 时不可指定。
+    progress_callback(percent, text) 可选接收 0–100 实时进度汇报。
     版本或参数不符抛 ValueError，时限或进程故障抛 CompareTaskError，
     STEP 读取失败抛 StepError，数据库与存储故障向上传播。
     """
@@ -96,6 +125,10 @@ def run_ranked_compare_task(
     from app.compare.rule import ComparisonRule
     from app.db.model_features import active_feature_version, load_ready_features, vault_path
     from app.geometry_engine.feature_versions import require_feature_version
+
+    def _report(percent: int, text: str) -> None:
+        if progress_callback is not None:
+            progress_callback(percent, text)
 
     wanted = tuple(dict.fromkeys(candidate_ids))
     top_n = settings.default_top_n if top_n is None else top_n
@@ -105,6 +138,7 @@ def run_ranked_compare_task(
         raise ValueError("复用查询网格时不能生成查询预览")
     # 可变字典字段在派发前重新验证并复制，任务不受运行中的规则修改影响。
     snapshot = ComparisonRule.model_validate(rule.model_dump()).model_dump()
+    _report(10, "正在加载候选模型特征…")
     with engine.connect() as connection:
         version = active_feature_version(connection) if feature_version is None else feature_version
         require_feature_version(version)
@@ -136,6 +170,7 @@ def run_ranked_compare_task(
         folder = Path(directory)
         query_mesh = folder / "query.npz"
         if query_payload is None:
+            _report(14, "正在解析查询 STEP 与提取几何特征…")
             try:
                 query_payload = occt_pool.extract_features(
                     query, feature_version=version, mesh_target=query_mesh, glb_target=query_glb_target,
@@ -149,14 +184,20 @@ def run_ranked_compare_task(
         if query_payload.get("feature_version") != version:
             raise ValueError("查询特征版本与任务快照不一致")
 
+        _report(24, "正在粗排并准备几何精排…")
         # 大候选特征经本地暂存传递，避免在启动参数中复制全库负载。
         work = folder / "ranking.json"
+        progress_file = folder / "progress.json"
         work.write_text(json.dumps({
             "query_payload": query_payload, "query_mesh": str(query_mesh.absolute()),
             "candidates": candidates, "rule": snapshot, "top_n": top_n, "budget": settings.max_refine_k,
+            "progress_file": str(progress_file.absolute()),
         }, allow_nan=False), encoding="utf-8")
         _check_deadline(deadline)
-        return _supervise(_calculate_ranked, (work,), deadline, folder / "result.json")
+        return _supervise(
+            _calculate_ranked, (work,), deadline, folder / "result.json",
+            progress_file=progress_file, progress_callback=progress_callback,
+        )
 
 
 # ---- 父进程时限与资源回收 ----
@@ -166,7 +207,21 @@ def _check_deadline(deadline: float) -> None:
         raise CompareTaskError("ERR_COMPARE_TIMEOUT")
 
 
-def _supervise(target, args, deadline, result_path) -> dict:
+def _read_progress_file(progress_file: Path | None, progress_callback: Callable[[int, str], None] | None) -> None:
+    """从子进程暂存进度文件读取最新百分比并回传；并发读写冲突时静默忽略。"""
+    if progress_file is None or progress_callback is None:
+        return
+    try:
+        info = json.loads(progress_file.read_text(encoding="utf-8"))
+        percent = info.get("percent")
+        text = info.get("text")
+        if isinstance(percent, int) and isinstance(text, str):
+            progress_callback(percent, text)
+    except (OSError, ValueError):
+        return
+
+
+def _supervise(target, args, deadline, result_path, *, progress_file=None, progress_callback=None) -> dict:
     context = mp.get_context("spawn")
     process = context.Process(target=target, args=(*args, result_path), daemon=True)
     try:
@@ -176,8 +231,11 @@ def _supervise(target, args, deadline, result_path) -> dict:
             raise CompareTaskError("ERR_COMPARE_WORKER_START") from None
         while process.exitcode is None:
             _check_deadline(deadline)
-            # Windows 定时等待可能比单调时钟截止略早返回，仍存活的子进程须继续等待。
-            process.join(max(0, deadline - monotonic()))
+            # 短间隔等待便于同步子进程实时百分比，同时严格遵守总截止时间。
+            step = min(0.25, max(0, deadline - monotonic())) if progress_file is not None else max(0, deadline - monotonic())
+            process.join(step)
+            _read_progress_file(progress_file, progress_callback)
+        _read_progress_file(progress_file, progress_callback)
         _check_deadline(deadline)
         if process.exitcode != 0:
             raise CompareTaskError("ERR_COMPARE_WORKER_EXIT")
@@ -283,8 +341,27 @@ def _ranked_result(work: Path) -> dict:
                 "transform_mm": None, "scene_matrix": None,
             }
 
+    progress_raw = data.get("progress_file")
+    progress_path = Path(progress_raw) if isinstance(progress_raw, str) and progress_raw else None
+
+    def on_progress(done: int, total: int) -> None:
+        if progress_path is None:
+            return
+        if total <= 0:
+            percent, text = 92, "无可精排候选，正在汇总结果…"
+        else:
+            percent = 25 + round(67 * min(done, total) / total)
+            text = f"正在精排候选模型（{done} / {total}）"
+        try:
+            temp = progress_path.with_suffix(".tmp")
+            temp.write_text(json.dumps({"percent": percent, "text": text}), encoding="utf-8")
+            temp.replace(progress_path)
+        except OSError:
+            pass
+
     return rank_candidates(
-        query_feature, data["candidates"], rule, top_n=data["top_n"], budget=data["budget"], refine=refine,
+        query_feature, data["candidates"], rule, top_n=data["top_n"], budget=data["budget"],
+        refine=refine, on_progress=on_progress,
     )
 
 

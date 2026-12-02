@@ -87,7 +87,7 @@ def align_surfaces(query: _Surface, candidate: _Surface, limits: AlignmentLimits
 
     两个曲面须由任务进程准备。数值异常向上传播，由任务进程将候选分流为待复核。
     """
-    trials = _trials(query, candidate, reflect=False)
+    trials = _trials(query, candidate, limits, reflect=False)
     unique = []
     for trial in trials:
         if not any(
@@ -110,7 +110,7 @@ def align_surfaces(query: _Surface, candidate: _Surface, limits: AlignmentLimits
     mirror_overall = None
     if not disagreements and best.key[0] >= limits.mirror_margin_mm:
         # 左手系试探只产生诊断距离，不进入候选姿态集、D5 得分或叠加矩阵。
-        mirror = _trials(query, candidate, reflect=True)
+        mirror = _trials(query, candidate, limits, reflect=True)
         mirror_best = next((trial for trial in mirror if _fits(trial, limits)), None)
         if mirror_best is not None:
             mirror_overall = _directions(mirror_best)
@@ -120,7 +120,7 @@ def align_surfaces(query: _Surface, candidate: _Surface, limits: AlignmentLimits
                 reason = "HANDEDNESS_MISMATCH"
 
     result = {
-        "starts": len(trials), "unique_poses": len(unique), "accepted_poses": len(accepted),
+        "starts": 24, "unique_poses": len(unique), "accepted_poses": len(accepted),
         "overall": _directions(best), "mirror_diagnostic": mirror_overall,
         "disagreements": disagreements, "needs_review": reason is not None, "review_reason": reason,
         "transform_mm": None, "scene_matrix": None,
@@ -215,10 +215,40 @@ def _summary(squared):
             "p95_mm": float(np.quantile(distances, 0.95)), "max_mm": float(distances.max())}
 
 
-def _trials(query, candidate, *, reflect):
-    trials = []
+def _fit_rms(query, candidate, pose) -> float:
+    """用轻量的拟合采样点计算双向 RMS，用于在全表面精算前筛除明显错位初值。"""
+    forward = query.closest(_apply(candidate.fit_points, pose))[0]
+    backward = candidate.closest(_inverse(query.fit_points, pose))[0]
+    return float(max(np.sqrt(np.mean(np.maximum(forward, 0.))), np.sqrt(np.mean(np.maximum(backward, 0.)))))
+
+
+def _trials(query, candidate, limits: AlignmentLimits, *, reflect):
+    # 24 个初值仍完整执行刚体 ICP，但先以远紧于去重阈值的容差合并重复收敛解，
+    # 再仅对可能通过门禁的候选（右手系至少保留最优 1 个）做全表面 7700 点双向精算，
+    # 避免大量错位/重复初值拖垮大库精排耗时并触发任务超时。
+    refined = []
     for seed in _seeds(query, candidate, reflect):
         pose = _refine(query, candidate, seed)
+        refined.append((_fit_rms(query, candidate, pose), pose))
+    refined.sort(key=lambda item: item[0])
+
+    pre_angle = min(limits.dedup_angle_deg * 0.25, 0.05)
+    pre_center = min(limits.dedup_center_mm * 0.25, 0.02)
+    screen_limit = limits.fit_rms_mm * 2.5
+    distinct = []
+    for fit_rms, pose in refined:
+        if any(
+            angle <= pre_angle and shift <= pre_center
+            for angle, shift in (_pose_distance(pose, other_pose, candidate.center) for _, other_pose in distinct)
+        ):
+            continue
+        distinct.append((fit_rms, pose))
+
+    trials = []
+    for index, (fit_rms, pose) in enumerate(distinct):
+        # 右手系至少评估第 1 个最优姿态以输出完整诊断；左手系镜像仅需评估有望达标的姿态。
+        if fit_rms > screen_limit and (reflect or index > 0):
+            continue
         forward = query.closest(_apply(candidate.points, pose))[0]
         backward = candidate.closest(_inverse(query.points, pose))[0]
         trials.append(_Trial(pose, (_summary(forward), _summary(backward))))

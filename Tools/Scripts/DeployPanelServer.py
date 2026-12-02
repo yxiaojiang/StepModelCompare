@@ -310,7 +310,56 @@ def build_backend_env(cfg: dict[str, object], vault_dir: Path) -> dict[str, str]
     return env
 
 
+def verify_db_connection(venv_python: Path, cfg: dict[str, object]) -> None:
+    """在启动后端前预检应用数据库连接，提前暴露密码错误或库不可用，避免干等探活超时。"""
+    db_host = str(cfg.get("db_host", "127.0.0.1")).strip()
+    db_port = int(cfg.get("db_port", 5432))
+    db_name = str(cfg.get("db_name", "step_local")).strip()
+    db_user = str(cfg.get("db_user", "step_local")).strip()
+    db_pass = str(cfg.get("db_password", ""))
+    if not db_pass:
+        raise ValueError("请填写应用数据库（step_local）密码。")
+
+    # ==========================================
+    # 使用部署虚拟环境中的 psycopg 做一次短超时直连测试
+    # ==========================================
+    script = (
+        "import os, sys, psycopg\n"
+        "host = os.environ['CHK_DB_HOST']\n"
+        "port = int(os.environ['CHK_DB_PORT'])\n"
+        "user = os.environ['CHK_DB_USER']\n"
+        "password = os.environ['CHK_DB_PASS']\n"
+        "dbname = os.environ['CHK_DB_NAME']\n"
+        "try:\n"
+        "    with psycopg.connect(\n"
+        "        host=host, port=port, user=user, password=password, dbname=dbname, connect_timeout=5\n"
+        "    ) as conn:\n"
+        "        with conn.cursor() as cur:\n"
+        "            cur.execute('SELECT 1')\n"
+        "            cur.fetchone()\n"
+        "    print(f'数据库连接预检通过：{user}@{host}:{port}/{dbname}')\n"
+        "except psycopg.OperationalError as exc:\n"
+        "    msg = str(exc).strip()\n"
+        "    print(f'无法连接应用数据库（{user}@{host}:{port}/{dbname}）：')\n"
+        "    print('  可能原因：1) 应用数据库密码与首次部署时设置的不一致；2) 数据库或角色尚未初始化；3) PostgreSQL 服务未启动。')\n"
+        "    print(f'  底层详情：{msg}')\n"
+        "    sys.exit(1)\n"
+    )
+    env = os.environ.copy()
+    env.update({
+        "PYTHONUTF8": "1",
+        "PGCLIENTENCODING": "UTF8",
+        "CHK_DB_HOST": db_host,
+        "CHK_DB_PORT": str(db_port),
+        "CHK_DB_USER": db_user,
+        "CHK_DB_PASS": db_pass,
+        "CHK_DB_NAME": db_name,
+    })
+    run_streamed([str(venv_python), "-c", script], PROJECT_ROOT, env, "预检应用数据库连接")
+
+
 def init_postgres_db_with_venv(venv_python: Path, cfg: dict[str, object]) -> None:
+    """使用 PostgreSQL 超级管理员账号创建或更新应用角色密码，并确保目标数据库存在。"""
     pg_admin_user = str(cfg.get("pg_admin_user", "postgres")).strip() or "postgres"
     pg_admin_pass = str(cfg.get("pg_admin_password", ""))
     if not pg_admin_pass:
@@ -323,7 +372,7 @@ def init_postgres_db_with_venv(venv_python: Path, cfg: dict[str, object]) -> Non
     db_pass = str(cfg.get("db_password", ""))
 
     script = (
-        "import os, psycopg\n"
+        "import os, sys, psycopg\n"
         "from psycopg import sql\n"
         "host = os.environ['INIT_PG_HOST']\n"
         "port = int(os.environ['INIT_PG_PORT'])\n"
@@ -332,7 +381,17 @@ def init_postgres_db_with_venv(venv_python: Path, cfg: dict[str, object]) -> Non
         "app_user = os.environ['INIT_APP_USER']\n"
         "app_pass = os.environ['INIT_APP_PASS']\n"
         "app_db = os.environ['INIT_APP_DB']\n"
-        "with psycopg.connect(host=host, port=port, user=admin_user, password=admin_pass, dbname='postgres', autocommit=True) as conn:\n"
+        "try:\n"
+        "    conn = psycopg.connect(\n"
+        "        host=host, port=port, user=admin_user, password=admin_pass,\n"
+        "        dbname='postgres', autocommit=True, connect_timeout=5\n"
+        "    )\n"
+        "except psycopg.OperationalError as exc:\n"
+        "    print(f'登录 PostgreSQL 超级管理员（{admin_user}@{host}:{port}）失败：')\n"
+        "    print('  请确认填写的是「安装 PostgreSQL 软件时设置的管理员密码」（该密码用于验证登录，不能在此处直接修改）。')\n"
+        "    print(f'  底层详情：{str(exc).strip()}')\n"
+        "    sys.exit(1)\n"
+        "with conn:\n"
         "    with conn.cursor() as cur:\n"
         "        cur.execute('SELECT 1 FROM pg_roles WHERE rolname = %s', (app_user,))\n"
         "        if cur.fetchone():\n"
@@ -351,6 +410,7 @@ def init_postgres_db_with_venv(venv_python: Path, cfg: dict[str, object]) -> Non
     env = os.environ.copy()
     env.update({
         "PYTHONUTF8": "1",
+        "PGCLIENTENCODING": "UTF8",
         "INIT_PG_HOST": db_host,
         "INIT_PG_PORT": str(db_port),
         "INIT_PG_ADMIN_USER": pg_admin_user,
@@ -490,6 +550,8 @@ def start_services_only(cfg: dict[str, object]) -> None:
     (runtime_dir / "nginx.conf").write_text(nginx_conf, encoding="utf-8")
 
     env = build_backend_env(cfg, vault_dir)
+    # 启动后端与 Nginx 前先预检数据库连接，密码错误时立即提示而非干等 45 秒超时。
+    verify_db_connection(venv_python, cfg)
     run_streamed([str(nginx_exe), "-p", prefix, "-c", "nginx.conf", "-t"], runtime_dir, env, "校验 Nginx 配置")
 
     stop_file = runtime_dir / "stop-backend"

@@ -13,7 +13,7 @@ from app.auth.cache import AuthCacheValue
 class TokenService:
     """使用 HS256 签发访问令牌并校验签名、过期时间和载荷版本。"""
 
-    def __init__(self, secret: str, ttl_seconds: int = 3600):
+    def __init__(self, secret: str, ttl_seconds: int = 86400):
         """创建令牌服务；密钥为空或 TTL 非正数抛 ValueError。"""
         if not secret or ttl_seconds <= 0:
             raise ValueError("JWT 密钥不能为空且有效期必须为正数")

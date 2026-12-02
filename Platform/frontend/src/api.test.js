@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fetchPreview, platformRequest, pollJob, selectModel } from "./api.js";
+import { clearTabSession, fetchPreview, loadTabSession, platformRequest, pollJob, saveTabSession, selectModel } from "./api.js";
 
 test("轮询、选中和授权预览完整传输 int64 编号", async (context) => {
   const large = "9223372036854775807";
@@ -49,4 +49,34 @@ test("注册请求不在 URL 或认证头传递凭证，注册开关使用管理
   assert.deepEqual(await platformRequest("/admin/settings/registration", "local-admin-token", {
     method: "PATCH", data: { public_registration_enabled: true },
   }), { public_registration_enabled: true });
+});
+
+test("单标签页会话至少保存 24 小时且不同标签页账号互相独立", () => {
+  const createStorage = () => {
+    const map = new Map();
+    return {
+      getItem: (key) => (map.has(key) ? map.get(key) : null),
+      setItem: (key, value) => map.set(key, String(value)),
+      removeItem: (key) => map.delete(key),
+    };
+  };
+  const tabA = createStorage();
+  const tabB = createStorage();
+  const base = 1_700_000_000_000;
+
+  saveTabSession({ access_token: "tok-admin", username: "admin", role: "SYS_ADMIN", expires_in: 86400 }, tabA, base);
+  saveTabSession({ access_token: "tok-cs2", username: "cs2", role: "ENT_USER", expires_in: 86400 }, tabB, base);
+
+  // 23 小时后两标签页均仍有效且各自保持独立身份。
+  const after23h = base + 23 * 3600 * 1000;
+  assert.equal(loadTabSession(tabA, after23h).username, "admin");
+  assert.equal(loadTabSession(tabB, after23h).username, "cs2");
+
+  // 退出标签页 A 不影响标签页 B。
+  clearTabSession(tabA);
+  assert.equal(loadTabSession(tabA, after23h), null);
+  assert.equal(loadTabSession(tabB, after23h).username, "cs2");
+
+  // 超过 24 小时后自动失效并清理。
+  assert.equal(loadTabSession(tabB, base + 86400 * 1000 + 1), null);
 });

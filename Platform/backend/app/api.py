@@ -117,7 +117,7 @@ def build_api_router() -> APIRouter:
         except AuthenticationError:
             raise HTTPException(401, "用户名或密码错误") from None
         return {"access_token": tokens.issue(user), "token_type": "bearer", "expires_in": request.app.state.settings.jwt_ttl,
-                "role": user.role, "enterprise_id": user.enterprise_id}
+                "username": user.username, "role": user.role, "enterprise_id": user.enterprise_id}
 
     @router.post("/admin/enterprises")
     def create_enterprise(request: Request, body: EnterpriseRequest, actor: AuthCacheValue = Depends(require_admin)) -> dict:

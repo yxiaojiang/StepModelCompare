@@ -42,6 +42,7 @@
 
 ## 入口文件
 - [本地仿真部署](../../Platform/deploy/README.md) · [客户端示例](../../Platform/client_sdk/README.md)
+- [前端 Apple Liquid Glass 定稿原型](../../Docs/ui-prototypes/apple-a1-liquid-glass.html)：已确认的前端改版视觉与交互基线（含滑动 Tab 胶囊、液态玻璃菜单、苹果字体栈与 120% 舒展比例）
 - [当前代码审核状态](../../CRDocs/STATUS.md)
 - [STEP 平台操作帮助](../../Docs/STEP平台操作帮助.md)：面向测试人员的环境配置、启动顺序、工作台操作、管理员 API 与边界说明
 - [详细开发设计文档](../../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md)

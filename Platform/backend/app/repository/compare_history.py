@@ -4,6 +4,7 @@ from pathlib import Path
 
 from sqlalchemy import exists, func, select, update
 
+from app.compare.worker import get_job_progress
 from app.config import TRIAL_LIMIT
 
 from app.db.models import CompareJob, CompareResult, Model, User
@@ -19,8 +20,12 @@ def read_comparison(engine, actor, job_id: int, source: str) -> dict | None:
         body = {"job_id": job.id, "status": job.status}
         if job.status == "FAILED":
             return dict(body, error_code=job.error_code)
+        if job.status == "QUEUED":
+            return dict(body, progress=5, progress_text="任务已入队，等待计算")
         if job.status != "DONE":
-            return body
+            progress = get_job_progress(job.id)
+            percent, text = progress if progress is not None else (10, "正在对比模型…")
+            return dict(body, progress=percent, progress_text=text)
         rows = connection.execute(_results(actor, job).order_by(
             CompareResult.needs_review, CompareResult.rank, CompareResult.model_id,
         )).all()
@@ -31,7 +36,8 @@ def read_comparison(engine, actor, job_id: int, source: str) -> dict | None:
             remaining = max(TRIAL_LIMIT - used - in_flight, 0)
         candidates = [_serialize(row) for row in rows if not row.needs_review]
         return dict(
-            body, rule_version=job.rule_version_snapshot.get("version"),
+            body, progress=100, progress_text="对比完成",
+            rule_version=job.rule_version_snapshot.get("version"),
             feature_version=job.rule_version_snapshot.get("feature_version"), termination=job.termination,
             max_untested_upper=job.max_untested_upper, trial_remaining=remaining,
             candidates=candidates, best_match=candidates[0] if candidates else None,
