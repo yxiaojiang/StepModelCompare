@@ -191,7 +191,29 @@ select { cursor: pointer; }
     backdrop-filter: blur(28px) saturate(220%);
     box-shadow: var(--menu-shadow);
   }
-  select option { padding: 10px 14px; border-radius: 11px; font: 500 14.5px / 1.5 var(--sans); }
+  select option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 10px 14px;
+    border-radius: 11px;
+    font: 500 14.5px / 1.5 var(--sans);
+  }
+  .enterprise-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .enterprise-pending-count {
+    flex: none;
+    min-width: 1.45em;
+    padding: 1px 6px;
+    border-radius: var(--pill);
+    background: var(--warn-bg);
+    color: var(--warn-ink);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
   select option:is(:hover, :focus, :checked) { background: var(--accent-soft); color: var(--accent-dark); }
 }
 

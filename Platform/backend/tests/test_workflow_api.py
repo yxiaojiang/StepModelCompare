@@ -398,6 +398,12 @@ class WorkflowTests(unittest.TestCase):
         env = dict(self.env, STEP_PLATFORM_RUN_QUEUE_WORKERS="false")
         path = "/api/v1/admin/models/summary"
         with patch.dict(os.environ, env), TestClient(create_app()) as client:
+            enterprises = client.get("/api/v1/admin/enterprises", auth=self.admin)
+            self.assertEqual(enterprises.status_code, 200, enterprises.text)
+            self.assertEqual(
+                {row["id"]: row["pending_total"] for row in enterprises.json()},
+                {self.teams[0]: 21, self.teams[1]: 1},
+            )
             for params, expected in (
                 ({}, (108, 22, 22, 5586)),
                 ({"enterprise_id": self.teams[0], "after_id": 100, "limit": 30, "status": "PENDING"}, (105, 21, 21, 5565)),

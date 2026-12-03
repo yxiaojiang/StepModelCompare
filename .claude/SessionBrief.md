@@ -13,10 +13,10 @@
   - 鉴权缓存与即时失效：`users.auth_version` + 有界 LRU/TTL 内存缓存（仅缓成功项，键 `HMAC-SHA256(pepper, uid:auth_version:pwd)`）+ 改密/禁用/锁定/改权递增 `auth_version` + 未命中前 IP+账号双限流。
   - 版本化特征：`model_features(model_id, feature_version, ...)` + `active_feature_version` 全局指针，升级全库就绪并增量补齐后再原子切换；首期不跨企业共享底层几何缓存。
 - **前端选型**：用户于 2026-11-28 确定使用 React，三维查看器采用本地打包的 Three.js。
-- **Git 现状**：`feat/platform-v1` 已合并入 `main`。`apple-ui` 的 STEP-PLAT-011 已审核通过并推送（`011e843`），STEP-PLAT-012～014 已独立审核通过并归档。`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
+- **Git 现状** `feat/platform-v1` 已合并入 `main`。当前前端迭代分支为 `apple-ui`，STEP-PLAT-011～015 已独立审核通过并归档。`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
 - **前端 UI 改版方案已定稿**：用户已确认采用 [apple-a1-liquid-glass.html](../Docs/ui-prototypes/apple-a1-liquid-glass.html)（Apple Liquid Glass 液态流光玻璃精修版：极光弥散光场 + 悬浮液态毛玻璃顶栏/卡片 + 顶栏与二级 Tab 液态滑动胶囊动效 + 液态玻璃账户弹窗菜单与 Select + SF Pro/PingFang SC/Inter/Noto Sans SC 苹果风字体栈 + 原生 120% 舒展呼吸比例，16px 正文 / 46px 控件；原型基线 1500px，STEP-PLAT-013 后共享工作台最大宽度为 1760px）。
-- **本地闭环**：STEP-PLAT-008～014 已独立审核通过并归档。`PLAT-011-P2-2` 已核销；当前仍有效的延期项见 [有效延期项](../CRDocs/DEFERRED.md)。
-- **最近前端交付**：STEP-PLAT-014 已归档，范围为台账局部翻页、固定玻璃顶栏与 5 秒统计更新。详见 [审核归档](../CRDocs/archive/2026-12-03_STEP-PLAT-014_台账局部翻页与统计动效/INDEX.md)。
+- **本地闭环** STEP-PLAT-008～015 已独立审核通过并归档。`PLAT-011-P2-2` 已核销。[有效延期项](../CRDocs/DEFERRED.md)
+- **最近前端交付** STEP-PLAT-015 企业待审核徽标第 2 轮独立复审通过并归档，三项问题均已关闭。本机 `Deploy/frontend` 已同步构建产物。[审核归档](../CRDocs/archive/2026-12-03_STEP-PLAT-015_企业待审核数量徽标/INDEX.md)
 - **一键本地部署与构建面板**：根目录 `deploy.pyw` 打开 Windows 桌面部署面板，部署逻辑由 `Tools/Scripts/DeployActions.py` 执行。工作台仍由 Nginx 和 FastAPI 独立提供。`Tools/BuildPanel.bat` 为构建面板入口。`STEP-TOOLS-001` 已由用户独立实际操作确认并归档为 `APPROVED`，与 `STEP-PLAT-011`～`014` 的前端改造任务边界分离。
 
 ## 未决前提（阶段 1 签认冻结）

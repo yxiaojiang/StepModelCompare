@@ -191,11 +191,11 @@ function AuditLogs({ token, onExpired, onReady }) {
 export function Administration({ token, onExpired, initialTab, onTabChange, ready, onReady, active }) {
   const [tab, setTab] = useState(() => tabs.find(({ id }) => id === initialTab)?.id ?? tabs[0].id);
   const [visited, setVisited] = useState(() => new Set([tab]));
-  const [revision, setRevision] = useState(0);
+  const [enterpriseRevision, setEnterpriseRevision] = useState(0);
   const [summaryScope, setSummaryScope] = useState("");
   const [summaryRevision, setSummaryRevision] = useState(0);
   const [panelReady, setPanelReady] = useState(false);
-  const enterprise = useEnterprises(token, onExpired, revision);
+  const enterprise = useEnterprises(token, onExpired, enterpriseRevision, active);
   const summary = useLedgerSummary(token, onExpired, summaryScope, summaryRevision, active);
   const pendingCount = summary.data?.pending_total ?? null;
   const markReady = useCallback(() => setPanelReady(true), []);
@@ -215,11 +215,16 @@ export function Administration({ token, onExpired, initialTab, onTabChange, read
     onTabChange(next);
   }
 
+  function refreshModelCounts() {
+    setSummaryRevision((value) => value + 1);
+    setEnterpriseRevision((value) => value + 1);
+  }
+
   const panels = {
     models: <ModelLedger admin {...props} summary={summary} animateSummary={active && tab === "models"} onScopeChange={setSummaryScope}
-      onSummaryRefresh={() => setSummaryRevision((value) => value + 1)} />,
+      onSummaryRefresh={refreshModelCounts} />,
     rules: <RulesPage {...props} />,
-    enterprises: <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />,
+    enterprises: <Enterprises {...props} onCreated={() => setEnterpriseRevision((value) => value + 1)} />,
     invites: <Invites {...props} />,
     registration: <RegistrationSettings {...props} />,
     audit: <AuditLogs {...props} />,

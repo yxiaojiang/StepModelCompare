@@ -160,9 +160,13 @@ def build_api_router() -> APIRouter:
 
     @router.get("/admin/enterprises", dependencies=[Depends(require_admin)])
     def list_enterprises(request: Request, after_id: AfterId = 0) -> list[dict]:
-        """分页列出企业摘要；仅系统管理员可访问，每次最多 100 条。"""
+        """分页列出企业摘要及待审核数量；仅系统管理员可访问，每次最多 100 条。"""
+        pending_total = select(func.count(Model.id)).where(
+            Model.enterprise_id == Enterprise.id, Model.status == "PENDING",
+        ).scalar_subquery().label("pending_total")
         return _list_records(request, select(
             Enterprise.id, Enterprise.name, Enterprise.code, Enterprise.status, Enterprise.storage_quota_mb,
+            pending_total,
         )
                              .where(Enterprise.id > after_id).order_by(Enterprise.id))
 

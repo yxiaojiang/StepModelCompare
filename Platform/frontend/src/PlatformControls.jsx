@@ -97,32 +97,61 @@ export function useAction(onExpired) {
   return { busy, error, run };
 }
 
-/** 按后台游标加载企业选项，刷新版本变化时重读；未就绪时返回空列表与状态。 */
-export function useEnterprises(token, onExpired, revision = 0) {
+/**
+ * 按游标加载管理端企业选项。token 限定快照归属，revision 触发刷新，active 控制请求生命周期。
+ * 返回企业列表、错误文案与首次加载状态；请求失败时由本钩子处理，401 调用 onExpired。
+ */
+export function useEnterprises(token, onExpired, revision = 0, active = true) {
   const [snapshot, setSnapshot] = useState(null);
   useEffect(() => {
+    if (!active) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
+    let pending = false;
+
     async function load() {
-      const rows = [];
-      let afterId = "0";
-      while (true) {
-        const page = await platformRequest("/admin/enterprises", token, { query: { after_id: afterId }, signal });
-        signal.throwIfAborted();
-        rows.push(...page);
-        if (page.length < pageSize) break;
-        afterId = page.at(-1).id;
+      if (signal.aborted || pending || document.hidden) return;
+      pending = true;
+      try {
+        const rows = [];
+        let afterId = "0";
+        while (true) {
+          const page = await platformRequest("/admin/enterprises", token, { query: { after_id: afterId }, signal });
+          signal.throwIfAborted();
+          rows.push(...page);
+          if (page.length < pageSize) break;
+          afterId = page.at(-1).id;
+        }
+        setSnapshot({ token, rows, error: "" });
+      } catch (failure) {
+        if (signal.aborted) return;
+        if (failure.status === 401) {
+          onExpired();
+          return;
+        }
+        // 瞬时故障时保留同令牌的完整列表，避免下拉选项被清空并丢失当前企业筛选。
+        const retryable = !failure.status || failure.status === 429 || failure.status >= 500;
+        setSnapshot((previous) => retryable && previous?.token === token && previous.error === ""
+          ? previous : { token, rows: [], error: failure.message });
+      } finally {
+        pending = false;
       }
-      setSnapshot({ revision, rows, error: "" });
     }
-    load().catch((failure) => {
-      if (signal.aborted) return;
-      if (failure.status === 401) onExpired();
-      setSnapshot({ revision, rows: [], error: failure.message });
-    });
-    return () => controller.abort();
-  }, [token, onExpired, revision]);
-  return snapshot?.revision === revision ? snapshot : { rows: [], error: "", loading: true };
+
+    function refresh() { void load(); }
+
+    refresh();
+    const timer = window.setInterval(refresh, 5000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [active, token, onExpired, revision]);
+  return snapshot && snapshot.token === token
+    ? { rows: snapshot.rows, error: snapshot.error, loading: false }
+    : { rows: [], error: "", loading: active };
 }
 
 /** 渲染 page 的空状态、错误和分页。inlineLoading 将加载提示放在页码位置，避免改变分页区高度。 */
@@ -161,7 +190,15 @@ export function RollingNumber({ value, animate = true }) {
 export function EnterpriseSelect({ enterprises, emptyLabel, ...props }) {
   return <select {...props}>
     <option value="">{emptyLabel}</option>
-    {enterprises.map((row) => <option key={row.id} value={row.id}>{row.name} · {row.code}</option>)}
+    {enterprises.map((row) => {
+      const pending = Number(row.pending_total) || 0;
+      const label = `${row.name} · ${row.code}`;
+      return <option key={row.id} value={row.id} aria-label={`${label}${pending > 0 ? `，待审核 ${pending}` : ""}`}>
+        <span className="enterprise-option-label">{label}</span>
+        {pending > 0 && <><span aria-hidden="true">{"\u00a0"}</span>
+          <span className="enterprise-pending-count" title={`待审核 ${pending} 个模型`}>{pending}</span></>}
+      </option>;
+    })}
   </select>;
 }
 
