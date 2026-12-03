@@ -34,6 +34,7 @@
   box-shadow: var(--glass-shadow);
 }
 .page { padding-block: 28px 72px; }
+.page.workbench-page { padding-block: 24px 16px; }
 .brand, .session-actions { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .session-actions { justify-self: end; max-width: 100%; }
 .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.25; }
@@ -136,7 +137,28 @@
   font-size: 13.5px;
 }
 .tab-panel-stage[hidden] { display: none; }
-.tab-panel-stage:not([hidden]) { animation: panel-enter 0.34s var(--spring); }
+.tab-panel-stage:not([hidden]):not(.administration-stage) { animation: panel-enter 0.34s var(--spring); }
+.administration-content[hidden] { display: none; }
+.administration-loading {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: min(50svh, 420px);
+  color: var(--secondary);
+}
+.administration-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: administration-spin 0.8s linear infinite;
+}
+@keyframes administration-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .administration-spinner { animation: none; }
+}
 .auth-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -276,7 +298,7 @@
   .brand { gap: 9px; }
   .brand h1 { font-size: 16px; }
   .brand-mark { width: 36px; height: 36px; border-radius: 12px; }
-  .page { padding-block: 18px 40px; }
+  .page, .page.workbench-page { padding-block: 18px 40px; }
   .glass-tabs button { padding-inline: 15px; }
 }
 @media (max-width: 460px) {

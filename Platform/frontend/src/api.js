@@ -56,6 +56,7 @@ export function clearTabSession(storage = typeof window !== "undefined" ? window
 const int64Fields = new Set([
   "id", "actor_id", "enterprise_id", "existing_model_id", "invite_id", "job_id",
   "model_id", "rule_id", "storage_quota_mb", "target_id", "uploader_id",
+  "model_total", "pending_total", "approved_total", "selection_total",
 ]);
 const failures = {
   CAPTCHA_INVALID: "验证码错误或已过期，请输入新的验证码。",

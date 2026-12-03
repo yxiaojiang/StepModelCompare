@@ -16,3 +16,4 @@
 | 2026-11-28 | STEP-PLAT-010 | [客户端 SDK 与本地仿真部署](2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md) | `APPROVED`（第 1 轮） | Python、PowerShell、200/202、Nginx、保留期清理、Chrome/Edge、PLAT-010-P2-1 |
 | 2026-12-03 | STEP-PLAT-011 | [液态玻璃前端改造](2026-12-03_STEP-PLAT-011_液态玻璃前端改造/INDEX.md) | `APPROVED`（第 2 轮） | 顶栏层级、账号菜单、窄屏、台账、PLAT-011-P2-2 |
 | 2026-12-03 | STEP-PLAT-012 | [台账与标签页交互调整](2026-12-03_STEP-PLAT-012_台账与标签页交互调整/INDEX.md) | `APPROVED`（第 1 轮） | 即时筛选、审核回执、30 条分页、标签页恢复、PLAT-012-P2-1 |
+| 2026-12-03 | STEP-PLAT-013 | [企业台账汇总与工作台交互](2026-12-03_STEP-PLAT-013_企业台账汇总与工作台交互/INDEX.md) | `APPROVED`（第 1 轮） | 企业范围汇总、四项指标、三维视口、首屏加载、PLAT-011-P2-2 核销 |

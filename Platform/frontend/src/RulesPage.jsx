@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 
 import { platformRequest } from "./api.js";
-import { EnterpriseSelect, Pagination, useAction, usePage } from "./PlatformControls.jsx";
+import { EnterpriseSelect, Pagination, useAction, usePage, usePanelReady } from "./PlatformControls.jsx";
 import { checkWeights, dimensions } from "./platform-forms.js";
 
 const dimensionLabels = ["基本信息", "三维体积", "三维标注 PMI", "曲面特性", "表面吻合度", "主轴 OBB", "孔系拓扑"];
@@ -18,8 +18,9 @@ const defaultRule = {
 };
 
 /** 展示并修改规则的作用域、七维权重、零分阈值及缺项策略。 */
-export function RulesPage({ token, onExpired, enterprises }) {
+export function RulesPage({ token, onExpired, enterprises, onReady }) {
   const page = usePage("/admin/rules", token, onExpired);
+  usePanelReady(page.loading, onReady);
   const action = useAction(onExpired);
   const [draft, setDraft] = useState(defaultRule);
   const [scope, setScope] = useState("");

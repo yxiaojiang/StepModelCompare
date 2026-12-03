@@ -9,7 +9,7 @@
 /* ---- 主布局与卡片 ---- */
 .layout {
   display: grid;
-  grid-template-columns: minmax(300px, 350px) minmax(0, 1fr);
+  grid-template-columns: clamp(280px, 20vw, 330px) minmax(0, 1fr);
   gap: var(--page-gap);
   align-items: start;
 }
@@ -201,7 +201,7 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  height: clamp(440px, calc(100svh - 340px), 780px);
+  height: clamp(440px, calc(100svh - 284px), 1200px);
   border: 1px solid var(--glass-border);
   border-radius: 20px;
   background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.92), rgba(219, 234, 254, 0.48)),

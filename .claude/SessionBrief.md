@@ -13,9 +13,9 @@
   - 鉴权缓存与即时失效：`users.auth_version` + 有界 LRU/TTL 内存缓存（仅缓成功项，键 `HMAC-SHA256(pepper, uid:auth_version:pwd)`）+ 改密/禁用/锁定/改权递增 `auth_version` + 未命中前 IP+账号双限流。
   - 版本化特征：`model_features(model_id, feature_version, ...)` + `active_feature_version` 全局指针，升级全库就绪并增量补齐后再原子切换；首期不跨企业共享底层几何缓存。
 - **前端选型**：用户于 2026-11-28 确定使用 React，三维查看器采用本地打包的 Three.js。
-- **Git 现状**：`feat/platform-v1` 已合并入 `main`。`apple-ui` 的 STEP-PLAT-011 已独立审核通过并推送（`011e843`）。STEP-PLAT-012 台账和标签页交互调整已独立审核通过并归档。`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
-- **前端 UI 改版方案已定稿**：用户已确认采用 [apple-a1-liquid-glass.html](../Docs/ui-prototypes/apple-a1-liquid-glass.html)（Apple Liquid Glass 液态流光玻璃精修版：极光弥散光场 + 悬浮液态毛玻璃顶栏/卡片 + 顶栏与二级 Tab 液态滑动胶囊动效 + 液态玻璃账户弹窗菜单与 Select + SF Pro/PingFang SC/Inter/Noto Sans SC 苹果风字体栈 + 原生 120% 舒展呼吸比例，16px 正文 / 46px 控件 / 1500px 宽画布）。
-- **本地闭环**：STEP-PLAT-008～012 已独立审核通过并归档。台账全库汇总仍由 `PLAT-011-P2-2` 跟踪。见 [代码审查状态](../CRDocs/STATUS.md) · [有效延期项](../CRDocs/DEFERRED.md)。
+- **Git 现状**：`feat/platform-v1` 已合并入 `main`。`apple-ui` 的 STEP-PLAT-011 已独立审核通过并推送（`011e843`），STEP-PLAT-012 已独立审核通过并归档（`c7c5ce4`），STEP-PLAT-013 已独立审核通过并完成本轮归档提交。`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
+- **前端 UI 改版方案已定稿**：用户已确认采用 [apple-a1-liquid-glass.html](../Docs/ui-prototypes/apple-a1-liquid-glass.html)（Apple Liquid Glass 液态流光玻璃精修版：极光弥散光场 + 悬浮液态毛玻璃顶栏/卡片 + 顶栏与二级 Tab 液态滑动胶囊动效 + 液态玻璃账户弹窗菜单与 Select + SF Pro/PingFang SC/Inter/Noto Sans SC 苹果风字体栈 + 原生 120% 舒展呼吸比例，16px 正文 / 46px 控件；原型基线 1500px，STEP-PLAT-013 后共享工作台最大宽度为 1760px）。
+- **本地闭环**：STEP-PLAT-008～013 已独立审核通过并归档。`PLAT-011-P2-2` 已核销；当前仍有效的延期项见 [有效延期项](../CRDocs/DEFERRED.md)。
 - **一键本地部署与构建面板**：根目录 `deploy.bat` + `Tools/Scripts/DeployPanelServer.py` / `DeployPanel.html` 一键部署面板及 `Tools/BuildPanel.bat` 构建面板已就位，本机 PostgreSQL 18 + Nginx 部署至 `Deploy/`（已加入 `.gitignore`）实测通过。
 
 ## 未决前提（阶段 1 签认冻结）
@@ -31,4 +31,5 @@
 - [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)
 
 ## 下一步
-1. 客户样本和服务器清单到位后，执行样本盘点、正例集和目标环境契约签认，随后联调并完成现场六大验收。
+1. 客户样本和服务器清单到位后，执行阶段 1 样本盘点、正例集和目标环境契约签认。
+2. 阶段 1 冻结后进行阶段 4 目标环境联调，完成现场六大验收并跟踪 [有效延期项](../CRDocs/DEFERRED.md)。

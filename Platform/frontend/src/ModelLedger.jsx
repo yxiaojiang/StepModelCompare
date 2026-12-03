@@ -3,7 +3,7 @@ import React, { useEffect, useId, useState } from "react";
 
 import { platformRequest } from "./api.js";
 import { FileDrop } from "./FileDrop.jsx";
-import { dateLabel, EnterpriseSelect, Pagination, useAction, usePage } from "./PlatformControls.jsx";
+import { dateLabel, EnterpriseSelect, Pagination, useAction, usePage, usePanelReady } from "./PlatformControls.jsx";
 import { reviewPayload } from "./platform-forms.js";
 
 const statuses = {
@@ -18,37 +18,64 @@ const uploadReasons = {
 const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
 const ledgerPageSize = 30;
 
-function LedgerMetrics({ rows, ready, pendingCount }) {
-  const count = rows.length;
-  const approved = rows.filter((row) => row.status === "APPROVED").length;
-  const selections = rows.reduce((sum, row) => sum + row.selected_count, 0);
+function useLedgerSummary(admin, token, onExpired, enterpriseId, revision) {
+  const [snapshot, setSnapshot] = useState(null);
+  useEffect(() => {
+    if (!admin) return undefined;
+    const controller = new AbortController();
+    const { signal } = controller;
+    platformRequest("/admin/models/summary", token, { query: { enterprise_id: enterpriseId }, signal })
+      .then((data) => {
+        if (!signal.aborted) setSnapshot({ enterpriseId, revision, data });
+      })
+      .catch((failure) => {
+        if (signal.aborted) return;
+        if (failure.status === 401) onExpired();
+        else setSnapshot({ enterpriseId, revision, error: failure.message });
+      });
+    return () => controller.abort();
+  }, [admin, enterpriseId, onExpired, revision, token]);
+  const current = snapshot?.enterpriseId === enterpriseId && snapshot.revision === revision;
+  return current ? snapshot : { loading: admin };
+}
+
+function LedgerMetrics({ summary, scope, onRefresh }) {
+  const { model_total: count, pending_total: pending, approved_total: approved, selection_total: selections } = summary.data ?? {};
+  const total = Number(count) || 0;
   const metrics = [
-    { label: "模型台账", value: count, caption: "当前页模型总量", tone: "blue", ratio: count ? 1 : 0 },
-    { label: "待人工审核", value: pendingCount, caption: "当前页待审核模型", tone: "amber", ratio: pendingCount / count },
-    { label: "已入库可检索", value: approved, caption: "当前页已入库模型", tone: "green", ratio: approved / count },
-    { label: "历史选中次数", value: selections, caption: "当前页模型选中次数合计", tone: "purple" },
+    { label: "模型台账", value: count, caption: "五种状态的模型总数", tone: "blue", ratio: total ? 1 : 0 },
+    { label: "待人工审核", value: pending, caption: "等待管理员处理", tone: "amber", ratio: total ? Number(pending) / total : 0 },
+    { label: "已入库可检索", value: approved, caption: "已完成索引", tone: "green", ratio: total ? Number(approved) / total : 0 },
+    { label: "历史选中次数", value: selections, caption: "模型被选中的累计次数", tone: "purple" },
   ];
-  return <section className="ledger-metrics" aria-label="当前页模型指标">
-    {metrics.map(({ label, value, caption, tone, ratio }) => <article key={label} className={`platform-card metric-card ${tone}`}>
-      <div>
-        <div className="metric-label">{label}</div>
-        <div className="metric-value">{ready ? number.format(value) : "—"}</div>
-        <div className="metric-caption">{caption}</div>
-      </div>
-      {ratio === undefined
-        ? <span className="metric-icon" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-            <path d="M6 17v-4m6 4V7m6 10v-7" strokeLinecap="round" />
-          </svg>
-        </span>
-        : <span className="metric-icon" aria-hidden="true">
-          <svg width="42" height="42" viewBox="0 0 42 42" fill="none" strokeWidth="4">
-            <circle cx="21" cy="21" r="16" stroke="currentColor" opacity=".18" />
-            <circle cx="21" cy="21" r="16" stroke="currentColor" pathLength="100"
-              strokeDasharray={`${ready && count ? ratio * 100 : 0} 100`} transform="rotate(-90 21 21)" />
-          </svg>
-        </span>}
-    </article>)}
+  return <section className="ledger-summary" aria-label="企业台账统计" aria-busy={Boolean(summary.loading)}>
+    <p className="ledger-summary-scope">统计范围 <strong>{scope}</strong></p>
+    <div className="ledger-metrics">
+      {metrics.map(({ label, value, caption, tone, ratio }) => <article key={label} className={`platform-card metric-card ${tone}`}>
+        <div>
+          <div className="metric-label">{label}</div>
+          <div className="metric-value">{value === undefined ? "—" : number.format(value)}</div>
+          <div className="metric-caption">{caption}</div>
+        </div>
+        {ratio === undefined
+          ? <span className="metric-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+              <path d="M6 17v-4m6 4V7m6 10v-7" strokeLinecap="round" />
+            </svg>
+          </span>
+          : <span className="metric-icon" aria-hidden="true">
+            <svg width="42" height="42" viewBox="0 0 42 42" fill="none" strokeWidth="4">
+              <circle cx="21" cy="21" r="16" stroke="currentColor" opacity=".18" />
+              <circle cx="21" cy="21" r="16" stroke="currentColor" pathLength="100"
+                strokeDasharray={`${ratio * 100} 100`} transform="rotate(-90 21 21)" />
+            </svg>
+          </span>}
+      </article>)}
+    </div>
+    {summary.error && <div className="ledger-summary-error">
+      <p className="operation-error" role="alert">统计加载失败。{summary.error}</p>
+      <button type="button" className="outline-button" onClick={onRefresh}>重试统计</button>
+    </div>}
   </section>;
 }
 
@@ -254,18 +281,23 @@ function ReviewBatch({ selected, token, onExpired, onReviewed, rows, pageReady, 
   </>;
 }
 
-/** 挂载企业或管理员台账，以 token 请求数据，401 调用 onExpired。onPendingCount 接收当前页待审数量。 */
-export function ModelLedger({ token, onExpired, admin = false, enterprises = [], onPendingCount }) {
+/** 挂载企业或管理员台账。401 调用 onExpired，onReady 通知首屏请求已结束，onPendingCount 接收统计范围待审数。 */
+export function ModelLedger({ token, onExpired, admin = false, enterprises = [], onPendingCount, onReady }) {
   const page = usePage(admin ? "/admin/models" : "/enterprise/models", token, onExpired, ledgerPageSize);
+  const [summaryRevision, setSummaryRevision] = useState(0);
   const [selected, setSelected] = useState(() => new Set());
   const [copyNotice, setCopyNotice] = useState(null);
   const pending = page.rows.filter((row) => row.status === "PENDING");
   const allSelected = pending.length > 0 && pending.every((row) => selected.has(row.id));
   const enterpriseNames = new Map(enterprises.map((row) => [row.id, row.name]));
   const pageReady = !page.loading && !page.error;
-  const pendingCount = pending.length;
+  const enterpriseId = page.filters.enterprise_id || "";
+  const summary = useLedgerSummary(admin, token, onExpired, enterpriseId, summaryRevision);
+  const pendingCount = summary.data?.pending_total ?? null;
+  const scope = enterpriseId ? (enterpriseNames.get(enterpriseId) ?? `企业 #${enterpriseId}`) : "全部企业";
 
-  useEffect(() => { onPendingCount?.(pageReady ? pendingCount : null); }, [onPendingCount, pageReady, pendingCount]);
+  usePanelReady(page.loading || summary.loading, onReady);
+  useEffect(() => { onPendingCount?.(pendingCount); }, [onPendingCount, pendingCount]);
   useEffect(() => {
     if (!copyNotice?.copied) return undefined;
     const timer = setTimeout(() => setCopyNotice(null), 2400);
@@ -281,9 +313,14 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
     }
   }
 
+  function refreshSummary() {
+    setSummaryRevision((value) => value + 1);
+  }
+
   function refresh() {
     setSelected(new Set());
     page.refresh();
+    if (admin) refreshSummary();
   }
 
   function applyFilters(filters) {
@@ -302,7 +339,7 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
   }
 
   return <div className="platform-stack">
-    {admin && <LedgerMetrics rows={page.rows} ready={pageReady} pendingCount={pendingCount} />}
+    {admin && <LedgerMetrics summary={summary} scope={scope} onRefresh={refreshSummary} />}
     <UploadBatch admin={admin} enterprises={enterprises} token={token} onExpired={onExpired} onUploaded={refresh} />
     <section className="platform-card">
       <div className="platform-heading">

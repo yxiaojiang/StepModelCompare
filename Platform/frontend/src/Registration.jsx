@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 
 import { platformRequest } from "./api.js";
-import { useAction } from "./PlatformControls.jsx";
+import { useAction, usePanelReady } from "./PlatformControls.jsx";
 
 /** 显示公开注册状态并加载一次性图形验证码，注册成功后引导重新进入登录。 */
 export function RegistrationForm({ onLogin }) {
@@ -87,11 +87,12 @@ export function RegistrationForm({ onLogin }) {
 }
 
 /** 向系统管理员显示持久化注册状态，并调用受权限保护的切换 API。 */
-export function RegistrationSettings({ token, onExpired }) {
+export function RegistrationSettings({ token, onExpired, onReady }) {
   const [enabled, setEnabled] = useState(null);
   const [statusError, setStatusError] = useState("");
   const [revision, setRevision] = useState(0);
   const switchAction = useAction(onExpired);
+  usePanelReady(enabled === null && !statusError, onReady);
 
   useEffect(() => {
     const controller = new AbortController();

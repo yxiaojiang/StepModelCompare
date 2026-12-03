@@ -5,6 +5,21 @@ import { platformRequest } from "./api.js";
 
 const pageSize = 100;
 
+/** 在首次数据请求有结果或错误时通知 onReady，loading 为真时等待。 */
+export function usePanelReady(loading, onReady) {
+  useEffect(() => {
+    if (!loading) onReady?.();
+  }, [loading, onReady]);
+}
+
+/** 显示管理后台首屏等待状态，读屏可获取同一状态文案。 */
+export function AdministrationLoading() {
+  return <div className="administration-loading" role="status">
+    <span className="administration-spinner" aria-hidden="true" />
+    正在加载管理后台…
+  </div>;
+}
+
 /** 以 token 读取 path 的游标分页并返回行、状态和导航操作。size 可指定支持 limit 的接口页长，401 调用 onExpired。 */
 export function usePage(path, token, onExpired, size = pageSize) {
   const [filters, setFilters] = useState({});

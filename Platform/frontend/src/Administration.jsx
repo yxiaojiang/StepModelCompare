@@ -1,10 +1,11 @@
 // 组合系统管理子页面，管理企业、邀请码和审计记录。邀请码明文仅从表单发送。
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { platformRequest } from "./api.js";
 import { ModelLedger } from "./ModelLedger.jsx";
 import { GlassTabs } from "./GlassTabs.jsx";
-import { dateLabel, EnterpriseSelect, Pagination, useAction, useEnterprises, usePage } from "./PlatformControls.jsx";
+import { dateLabel, EnterpriseSelect, Pagination, useAction, useEnterprises, usePage,
+  usePanelReady } from "./PlatformControls.jsx";
 import { RegistrationSettings } from "./Registration.jsx";
 import { RulesPage } from "./RulesPage.jsx";
 
@@ -13,8 +14,9 @@ const tabs = [
   ["registration", "注册设置"], ["audit", "审计日志"],
 ].map(([id, label]) => ({ id, label }));
 
-function Enterprises({ token, onExpired, onCreated }) {
+function Enterprises({ token, onExpired, onCreated, onReady }) {
   const page = usePage("/admin/enterprises", token, onExpired);
+  usePanelReady(page.loading, onReady);
   const action = useAction(onExpired);
   const [notice, setNotice] = useState("");
 
@@ -55,8 +57,9 @@ function Enterprises({ token, onExpired, onCreated }) {
   </section>;
 }
 
-function Invites({ token, onExpired, enterprises }) {
+function Invites({ token, onExpired, enterprises, onReady }) {
   const page = usePage("/admin/invite-codes", token, onExpired);
+  usePanelReady(page.loading, onReady);
   const action = useAction(onExpired);
   const [notice, setNotice] = useState("");
   const names = new Map(enterprises.map((row) => [row.id, row.name]));
@@ -120,8 +123,9 @@ function Invites({ token, onExpired, enterprises }) {
   </section>;
 }
 
-function AuditLogs({ token, onExpired }) {
+function AuditLogs({ token, onExpired, onReady }) {
   const page = usePage("/admin/audit-logs", token, onExpired);
+  usePanelReady(page.loading, onReady);
   return <section className="platform-card">
     <div className="platform-heading">
       <h2>审计日志</h2>
@@ -140,17 +144,23 @@ function AuditLogs({ token, onExpired }) {
   </section>;
 }
 
-/** 挂载管理后台，从 initialTab 恢复有效子页，通过 onTabChange 回传切换，401 交给 onExpired。 */
-export function Administration({ token, onExpired, initialTab, onTabChange }) {
+/** 挂载管理后台，恢复 initialTab，回传子页切换并在首屏就绪时调用 onReady(true)。401 调用 onExpired。 */
+export function Administration({ token, onExpired, initialTab, onTabChange, ready, onReady }) {
   const [tab, setTab] = useState(() => tabs.find(({ id }) => id === initialTab)?.id ?? tabs[0].id);
   const [visited, setVisited] = useState(() => new Set([tab]));
   const [revision, setRevision] = useState(0);
   const [pendingCount, setPendingCount] = useState(null);
+  const [panelReady, setPanelReady] = useState(false);
   const enterprise = useEnterprises(token, onExpired, revision);
-  const props = { token, onExpired, enterprises: enterprise.rows };
+  const markReady = useCallback(() => setPanelReady(true), []);
+  // 首屏等待企业选项和活动子页共同返回，之后的筛选与翻页只更新各自区域。
+  useEffect(() => {
+    if (!ready && !enterprise.loading && panelReady) onReady(true);
+  }, [enterprise.loading, onReady, panelReady, ready]);
+  const props = { token, onExpired, enterprises: enterprise.rows, onReady: ready ? undefined : markReady };
   const items = useMemo(() => tabs.map((item) => item.id === "models" && pendingCount !== null
-    ? { ...item, label: <>{item.label}<span className="tab-count" title="当前页待审核模型"
-      aria-label={`当前页 ${pendingCount} 件待审核`}>{pendingCount}</span></> }
+    ? { ...item, label: <>{item.label}<span className="tab-count" title="所属企业范围内待审核模型"
+      aria-label={`所属企业范围内 ${pendingCount} 件待审核`}>{pendingCount}</span></> }
     : item), [pendingCount]);
 
   function switchTab(next) {
@@ -164,11 +174,11 @@ export function Administration({ token, onExpired, initialTab, onTabChange }) {
     rules: <RulesPage {...props} />,
     enterprises: <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />,
     invites: <Invites {...props} />,
-    registration: <RegistrationSettings token={token} onExpired={onExpired} />,
+    registration: <RegistrationSettings {...props} />,
     audit: <AuditLogs {...props} />,
   };
 
-  return <div className="platform-stack">
+  return <div className="platform-stack administration-content" hidden={!ready}>
     <div className="admin-nav-row">
       <GlassTabs id="admin" label="管理后台模块" items={items} value={tab} onSelect={switchTab} variant="admin-tabs" />
       <span className="context-pill">多企业隔离</span>

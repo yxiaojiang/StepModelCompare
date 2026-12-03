@@ -380,6 +380,41 @@ class WorkflowTests(unittest.TestCase):
             command.upgrade(migration, "head")
             self.assertFalse(connection.execute(select(RegistrationSettings.public_registration_enabled)).scalar_one())
 
+    def test_admin_model_summary_is_scoped_and_independent_of_pagination(self):
+        """使用超过一百条模型验证五态聚合、企业范围、空统计和管理员权限。"""
+        states = ("PENDING", "INDEXING", "APPROVED", "PARSE_FAILED", "REJECTED")
+        with self.engine.begin() as connection:
+            uploader = connection.execute(select(User.id).where(User.username == self.members[0][0])).scalar_one()
+            fixtures = [
+                (self.teams[0], states[index % len(states)], index + 1) for index in range(105)
+            ] + [(self.teams[1], status, 7) for status in ("PENDING", "APPROVED", "REJECTED")]
+            connection.execute(Model.__table__.insert(), [
+                dict(enterprise_id=team, md5=f"{index:032x}", model_name=f"测试件 {index}",
+                     original_filename=f"part-{index}.step", file_size_bytes=1, storage_path=f"part-{index}.step",
+                     uploader_id=uploader, status=status, selected_count=count)
+                for index, (team, status, count) in enumerate(fixtures)
+            ])
+
+        env = dict(self.env, STEP_PLATFORM_RUN_QUEUE_WORKERS="false")
+        path = "/api/v1/admin/models/summary"
+        with patch.dict(os.environ, env), TestClient(create_app()) as client:
+            for params, expected in (
+                ({}, (108, 22, 22, 5586)),
+                ({"enterprise_id": self.teams[0], "after_id": 100, "limit": 30, "status": "PENDING"}, (105, 21, 21, 5565)),
+                ({"enterprise_id": self.teams[1]}, (3, 1, 1, 21)),
+                ({"enterprise_id": 2**63 - 1}, (0, 0, 0, 0)),
+            ):
+                with self.subTest(params=params):
+                    response = client.get(path, auth=self.admin, params=params)
+                    self.assertEqual(response.status_code, 200, response.text)
+                    self.assertEqual(response.json(), dict(zip(
+                        ("model_total", "pending_total", "approved_total", "selection_total"), expected,
+                    )))
+            self.assertEqual(client.get(path).status_code, 401)
+            for account in (self.members[0], self.trial):
+                self.assertEqual(client.get(path, auth=account, params={"enterprise_id": self.teams[0]}).status_code, 403)
+            self.assertEqual(client.get(path, auth=self.admin, params={"enterprise_id": 0}).status_code, 422)
+
     def test_admin_ledger_and_batch_review(self):
         """复测 int64 游标、五态筛选、批量冲突、直传审计及历史敏感详情的排除。"""
         env = dict(self.env, STEP_PLATFORM_RUN_QUEUE_WORKERS="false")

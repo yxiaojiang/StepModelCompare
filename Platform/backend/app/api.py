@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Path as RoutePath, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.auth.cache import AuthCacheValue
 from app.auth.service import AuthenticationError, AuthenticationRateLimited
@@ -193,6 +193,22 @@ def build_api_router() -> APIRouter:
         if model_ids is not None:
             query = query.where(Model.id.in_(model_ids))
         return _ledger_page(request, query, status, after_id, name, md5, uploader_id, limit)
+
+    @router.get("/admin/models/summary")
+    def admin_model_summary(request: Request, enterprise_id: OptionalQueryId = None,
+                            actor: AuthCacheValue = Depends(require_admin)) -> dict[str, int]:
+        """汇总全部企业或 enterprise_id 对应企业的台账总数、待审数、入库数与累计选中次数。
+
+        非系统管理员返回 403，企业编号无效时返回 422，范围内无记录时四项均为零。
+        """
+        statement = visible_model_query(actor, target_enterprise_id=enterprise_id).with_only_columns(
+            func.count(Model.id).label("model_total"),
+            func.count(Model.id).filter(Model.status == "PENDING").label("pending_total"),
+            func.count(Model.id).filter(Model.status == "APPROVED").label("approved_total"),
+            func.coalesce(func.sum(Model.selected_count), 0).label("selection_total"),
+        )
+        with request.app.state.engine.connect() as connection:
+            return dict(connection.execute(statement).mappings().one())
 
     @router.get("/enterprise/models")
     def enterprise_models(request: Request, status: ModelStatus | None = None, after_id: AfterId = 0,

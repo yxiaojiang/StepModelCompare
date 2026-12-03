@@ -37,10 +37,6 @@
 
 - **`PLAT-010-P2-1`（OPEN｜客户端 SDK 轮询遇到非 `200/202` 错误或中断时未输出 `job_id`）** `Platform/client_sdk/example.py:70,85-86` 与 `Platform/client_sdk/example.ps1:110,123` 在超时分支保留了任务编号，但提交返回与轮询失败异常未附带 `job_id`；后续维护时补充输出即可，不阻断当前切片闭环。见 [STEP-PLAT-010 独立审核](archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/REVIEW.md)。
 
-## STEP-PLAT-011 非阻断跟踪项
-
-- **`PLAT-011-P2-2`（DEFERRED｜模型台账的全库汇总）** 台账指标与待审角标使用当前页记录，提供全库汇总需后端接口支持。验收时用超过 100 条记录验证汇总值，并核对翻页、筛选时的当前页口径和各角色数据可见范围。见 [第 1 轮独立审核](archive/2026-12-03_STEP-PLAT-011_液态玻璃前端改造/REVIEW.md)。
-
 ## STEP-PLAT-012 非阻断跟踪项
 
 - **`PLAT-012-P2-1`（DEFERRED｜工作台顶部工程边界提示条移除后的基线口径对齐）** `STEP-PLAT-012` 按用户最新明确指令移除工作台顶部 `.boundary` 提示条；后续对客正式交付前，确认是否在结果区/视口页脚以轻量文案保留免责声明，或同步修订 `PlanDocs/DECISIONS.md` 与 `STEP-SIM-004` 基线口径。见 [STEP-PLAT-012 第 1 轮独立审核](archive/2026-12-03_STEP-PLAT-012_台账与标签页交互调整/REVIEW.md)。

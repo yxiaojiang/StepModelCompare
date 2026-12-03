@@ -1,5 +1,5 @@
 // 协调登录、单标签页会话持久化、上传、百分比进度轮询与三维对比工作台。
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AccountMenu } from "./AccountMenu.jsx";
 import { Administration, BindEnterprise } from "./Administration.jsx";
@@ -7,6 +7,7 @@ import { clearTabSession, loadTabSession, login, pollJob, saveTabSession, select
 import { FileDrop } from "./FileDrop.jsx";
 import { GlassTabs } from "./GlassTabs.jsx";
 import { ModelLedger } from "./ModelLedger.jsx";
+import { AdministrationLoading } from "./PlatformControls.jsx";
 import { navigationFor } from "./platform-forms.js";
 import { RegistrationForm } from "./Registration.jsx";
 import { Breakdown, Modal, Results } from "./results.jsx";
@@ -122,6 +123,7 @@ export function Workbench() {
   const [view, setView] = useState(() =>
     navigationFor(session?.role).find(({ id }) => id === session?.view)?.id ?? "workbench");
   const [visitedViews, setVisitedViews] = useState(() => new Set([view]));
+  const [adminReady, setAdminReady] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [notice, setNotice] = useState("");
   const [file, setFile] = useState(null);
@@ -144,6 +146,7 @@ export function Workbench() {
     setSession(null);
     setView("workbench");
     setVisitedViews(new Set(["workbench"]));
+    setAdminReady(false);
     setFile(null);
     setRun(idle);
     setActive(null);
@@ -245,8 +248,11 @@ export function Workbench() {
   function switchView(next) {
     setDetails(null);
     setView(next);
-    setVisitedViews((prev) => prev.has(next) ? prev : new Set(prev).add(next));
     if (session) setSession(saveTabSession({ ...session, view: next }));
+    const visit = () => setVisitedViews((prev) => prev.has(next) ? prev : new Set(prev).add(next));
+    // 后台首次挂载可延后，先让标签选中和等待状态响应点击。
+    if (next === "admin") startTransition(visit);
+    else visit();
   }
 
   return <>
@@ -276,7 +282,7 @@ export function Workbench() {
         </div>
       </header>
     </div>
-    <main className="page">
+    <main className={currentView === "workbench" ? "page workbench-page" : "page"}>
       {notice && <p className="session-notice" role="status">{notice}</p>}
       <div className="layout tab-panel-stage" id="mode-panel-workbench" role="tabpanel"
         aria-labelledby="mode-tab-workbench" hidden={currentView !== "workbench"}>
@@ -290,10 +296,11 @@ export function Workbench() {
           fileName={run.filename} candidate={active} onExpired={expire} />
       </div>
       {session && navigation.filter(({ id }) => id !== "workbench").map(({ id }) =>
-        <div key={id} className="tab-panel-stage" id={`mode-panel-${id}`} role="tabpanel"
+        <div key={id} className={`tab-panel-stage${id === "admin" ? " administration-stage" : ""}`} id={`mode-panel-${id}`} role="tabpanel"
           aria-labelledby={`mode-tab-${id}`} hidden={currentView !== id}>
+          {id === "admin" && currentView === id && !adminReady && <AdministrationLoading />}
           {visitedViews.has(id) && (id === "ledger" ? <ModelLedger {...platformProps} />
-            : id === "admin" ? <Administration {...platformProps} initialTab={session.adminTab}
+            : id === "admin" ? <Administration {...platformProps} initialTab={session.adminTab} ready={adminReady} onReady={setAdminReady}
               onTabChange={(adminTab) => setSession(saveTabSession({ ...session, adminTab }))} />
               : <BindEnterprise {...platformProps} onBound={() => signOut("企业已绑定，请重新登录以启用企业权限。")} />)}
         </div>)}

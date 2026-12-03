@@ -1,4 +1,8 @@
 /* 台账指标、上传筛选、五态徽章与台账浮层。 */
+.ledger-summary { display: grid; gap: 12px; min-width: 0; }
+.ledger-summary-scope { color: var(--secondary); font-size: 14px; overflow-wrap: anywhere; }
+.ledger-summary-scope strong { margin-inline-start: 6px; color: var(--ink); }
+.ledger-summary-error { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ledger-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -17,6 +21,7 @@
 .metric-card.purple { --metric: #5856d6; }
 .metric-label, .metric-caption { color: var(--secondary); font-size: 13.5px; }
 .metric-label { font-weight: 600; }
+.metric-card > div { min-width: 0; }
 .metric-value {
   margin-block: 6px;
   color: var(--metric);
@@ -25,6 +30,7 @@
   line-height: 1.15;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .metric-icon {
   display: grid;
