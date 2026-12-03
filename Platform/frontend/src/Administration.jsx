@@ -140,10 +140,10 @@ function AuditLogs({ token, onExpired }) {
   </section>;
 }
 
-/** 挂载系统管理员的模型、规则、企业、邀请码与审计页面。已访问过的子页保活隐藏，避免切换 Tab 时重复请求产生卡顿。 */
-export function Administration({ token, onExpired }) {
-  const [tab, setTab] = useState("models");
-  const [visited, setVisited] = useState(() => new Set(["models"]));
+/** 挂载管理后台，从 initialTab 恢复有效子页，通过 onTabChange 回传切换，401 交给 onExpired。 */
+export function Administration({ token, onExpired, initialTab, onTabChange }) {
+  const [tab, setTab] = useState(() => tabs.find(({ id }) => id === initialTab)?.id ?? tabs[0].id);
+  const [visited, setVisited] = useState(() => new Set([tab]));
   const [revision, setRevision] = useState(0);
   const [pendingCount, setPendingCount] = useState(null);
   const enterprise = useEnterprises(token, onExpired, revision);
@@ -156,6 +156,7 @@ export function Administration({ token, onExpired }) {
   function switchTab(next) {
     setTab(next);
     setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+    onTabChange(next);
   }
 
   const panels = {

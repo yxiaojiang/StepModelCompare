@@ -14,3 +14,5 @@
 | 2026-11-28 | STEP-PLAT-008 | [可视化管理后台](2026-11-28_STEP-PLAT-008_可视化管理后台/INDEX.md) | `APPROVED`（第 1 轮） | 五态台账、批量审核、D1–D7、企业、邀请码、直传审计、四角色权限矩阵 |
 | 2026-11-28 | STEP-PLAT-009 | [公开注册防刷与管理员初始化](2026-11-28_STEP-PLAT-009_公开注册防刷与管理员初始化/INDEX.md) | `APPROVED`（第 1 轮） | 注册开关、SVG 验证码、五次试用、邀请码升级、init-admin |
 | 2026-11-28 | STEP-PLAT-010 | [客户端 SDK 与本地仿真部署](2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md) | `APPROVED`（第 1 轮） | Python、PowerShell、200/202、Nginx、保留期清理、Chrome/Edge、PLAT-010-P2-1 |
+| 2026-12-03 | STEP-PLAT-011 | [液态玻璃前端改造](2026-12-03_STEP-PLAT-011_液态玻璃前端改造/INDEX.md) | `APPROVED`（第 2 轮） | 顶栏层级、账号菜单、窄屏、台账、PLAT-011-P2-2 |
+| 2026-12-03 | STEP-PLAT-012 | [台账与标签页交互调整](2026-12-03_STEP-PLAT-012_台账与标签页交互调整/INDEX.md) | `APPROVED`（第 1 轮） | 即时筛选、审核回执、30 条分页、标签页恢复、PLAT-012-P2-1 |

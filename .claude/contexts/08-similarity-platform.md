@@ -13,7 +13,7 @@
 ## 关键工程约束（已采纳，实施不可违背）
 - **真实依赖与两层隔离**：`cadquery-ocp-novtk`（导入名 `OCP`）+ `numpy` + `scipy` + `libigl`（导入名 `igl`），不使用 `trimesh`/Redis/Celery。OCCT 解析/XDE/GLB 导出走常驻受控子进程池（硬超时强杀重建 + 每 $N$ 任务轮换）；至多 $K$ 次 ICP 在任务级 Worker 内复用查询件 `igl.AABB` 树顺序执行（受 `compare_job_timeout` 管控）；任务队列用 PostgreSQL `FOR UPDATE SKIP LOCKED`。
 - **维度、缺项与版本隔离**：`D1–D7` 可独立设百分比 + 左右手性/对称歧义独立门禁；严格区分双方缺失与单方缺失（显式标未核实，默认 0 分保守计分），$V(q,m)=\emptyset$ 禁除零转「特征不足/待复核」；上界剪枝按重分配有效权重 $W'_{\text{D5}}(q,m)$ 计算，区分 `exact_pruned` 与 `truncated_by_k`；特征按 `model_features(model_id, feature_version)` 隔离，升级全库就绪并增量补齐后原子切换 `active_feature_version`。
-- **并发配额与安全**：`reaper_ttl > queue_wait_timeout + compare_job_timeout + 30s`；写结果前同事务 CAS 更新 `trial_reservations` `RESERVED → COMMITTED`，`rowcount == 0` 严禁落库/返回结果并置 `FAILED (QUOTA_EXPIRED)`；有界队列满额预占前直返 `503 QUEUE_FULL`；鉴权短缓存仅缓成功项（有界 LRU，键 `HMAC-SHA256(pepper, uid:auth_version:pwd)`），状态变更递增 `auth_version` 即时失效，未命中前叠加 IP+账号双限流；严禁 URL 传密；首期不跨企业共享底层几何缓存；Web 工作台固定显示工程边界提示。
+- **并发配额与安全**：`reaper_ttl > queue_wait_timeout + compare_job_timeout + 30s`；写结果前同事务 CAS 更新 `trial_reservations` `RESERVED → COMMITTED`，`rowcount == 0` 严禁落库/返回结果并置 `FAILED (QUOTA_EXPIRED)`；有界队列满额预占前直返 `503 QUEUE_FULL`；鉴权短缓存仅缓成功项（有界 LRU，键 `HMAC-SHA256(pepper, uid:auth_version:pwd)`），状态变更递增 `auth_version` 即时失效，未命中前叠加 IP+账号双限流；严禁 URL 传密；首期不跨企业共享底层几何缓存。
 
 ## 已验证事实
 - `Demo/.venv` 实装 `cadquery-ocp-novtk 8.0.1.1.0` + `numpy` + `scipy` + `libigl`，包含 `STEPCAFControl_Reader`、全部 `XCAFDoc_*Tool`、`BRepAdaptor_Surface` 及 `igl.AABB`。
@@ -35,7 +35,8 @@
 - `STEP-PLAT-010` 客户端 SDK 与本地仿真已独立审核通过。Windows PowerShell 7 使用 Nginx 托管前端并代理同源 API，PostgreSQL 队列随 FastAPI 启停。Python 与 PowerShell 流式调用支持 200/202 和选中回写。查询文件清理默认干跑，取得 PostgreSQL 事务级独占锁后复查任务与模型引用。Chrome/Edge 本机软件 WebGL 冒烟已完成。[审核归档](../../CRDocs/archive/2026-11-28_STEP-PLAT-010_客户端SDK与本地仿真部署/INDEX.md)
 
 ## 待推进与待验证
-- STEP-PLAT-011 前端 Apple Liquid Glass 改造已独立审核通过。顶栏层级遮挡和窄屏吸顶高度问题已解决，台账全库汇总继续等待后端聚合接口，见 `CRDocs/DEFERRED.md` 的 `PLAT-011-P2-2`。
+- STEP-PLAT-011 前端 Apple Liquid Glass 改造已独立审核通过并归档。台账全库汇总继续等待后端聚合接口，见 `CRDocs/DEFERRED.md` 的 `PLAT-011-P2-2`。
+- STEP-PLAT-012 已实施台账下拉即时筛选、30 条分页和审核结果随台账刷新。浏览器刷新恢复当前会话的主标签与后台子标签。2026-12-03 按用户要求移除三维工作台顶部工程边界提示条。已通过[独立审核](../../CRDocs/archive/2026-12-03_STEP-PLAT-012_台账与标签页交互调整/INDEX.md)。
 - 客户端 SDK 轮询非 200/202 或网络中断时的任务编号提示由 `PLAT-010-P2-1` 跟踪。
 - 表单上传代理限流和 Starlette 升级兼容由 `PLAT-006-P2-1` 跟踪。目标环境 PostgreSQL、HTTPS/可信代理、多进程限流、原件保留和孤立文件处置见 [延期项](../../CRDocs/DEFERRED.md)。
 - 客户 20–50 件真实 `.stp` 的协议/PMI/材料/闭合性分布，以及单件 OCCT 与单次 `igl` ICP 实测耗时（不可由本地闭环替代）；

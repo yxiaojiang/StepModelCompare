@@ -30,6 +30,8 @@ PathId = Annotated[int, RoutePath(gt=0, le=_BIGINT)]
 ModelStatus = Literal["PENDING", "INDEXING", "APPROVED", "PARSE_FAILED", "REJECTED"]
 ModelName = Annotated[str | None, Query(max_length=255)]
 ModelMd5 = Annotated[str | None, Query(pattern=r"^[a-fA-F0-9]{32}$")]
+LedgerLimit = Annotated[int, Query(ge=1, le=100)]
+LedgerModelIds = Annotated[list[Annotated[int, Field(gt=0, le=_BIGINT)]] | None, Query(max_length=100)]
 
 
 class TokenRequest(BaseModel):
@@ -181,21 +183,31 @@ def build_api_router() -> APIRouter:
     def admin_models(request: Request, status: ModelStatus | None = None,
                      enterprise_id: OptionalQueryId = None, after_id: AfterId = 0,
                      name: ModelName = None, md5: ModelMd5 = None, uploader_id: OptionalQueryId = None,
+                     limit: LedgerLimit = 100, model_ids: LedgerModelIds = None,
                      actor: AuthCacheValue = Depends(require_admin)) -> list[dict]:
-        """按状态、企业、名称、MD5、上传人及游标筛选全库台账，每页最多 100 条；非管理员返回 403。"""
+        """返回按状态、企业、名称、MD5、上传人、模型编号及游标筛选的台账，limit 控制返回条数。
+
+        非管理员返回 403；limit、model_ids 或其他筛选参数无效时返回 422。
+        """
         query = visible_model_query(actor, target_enterprise_id=enterprise_id)
-        return _ledger_page(request, query, status, after_id, name, md5, uploader_id)
+        if model_ids is not None:
+            query = query.where(Model.id.in_(model_ids))
+        return _ledger_page(request, query, status, after_id, name, md5, uploader_id, limit)
 
     @router.get("/enterprise/models")
     def enterprise_models(request: Request, status: ModelStatus | None = None, after_id: AfterId = 0,
                           name: ModelName = None, md5: ModelMd5 = None, uploader_id: OptionalQueryId = None,
+                          limit: LedgerLimit = 100,
                           actor: AuthCacheValue = Depends(current_user)) -> list[dict]:
-        """按状态、名称、MD5、上传人及游标筛选本企业台账，每页最多 100 条；无企业身份返回 403。"""
+        """返回按状态、名称、MD5、上传人及游标筛选的企业台账，limit 控制返回条数。
+
+        无企业身份返回 403；limit 或其他筛选参数无效时返回 422。
+        """
         if actor.role not in ("ENT_ADMIN", "ENT_USER") or actor.enterprise_id is None:
             raise HTTPException(403, "需要企业账号")
         # 台账需可追踪待审与失败，单独按可信身份限定企业，不能把这条查询用于检索和预览。
         query = select(Model).where(Model.enterprise_id == actor.enterprise_id)
-        return _ledger_page(request, query, status, after_id, name, md5, uploader_id)
+        return _ledger_page(request, query, status, after_id, name, md5, uploader_id, limit)
 
     @router.get("/admin/audit-logs", dependencies=[Depends(require_admin)])
     def audit_logs(request: Request, after_id: AfterId = 0) -> list[dict]:
@@ -259,9 +271,9 @@ def _client_ip(request):
     return request.client.host if request.client else "unknown"
 
 
-def _list_records(request, statement):
+def _list_records(request, statement, limit=100):
     with request.app.state.engine.connect() as connection:
-        return [dict(row) for row in connection.execute(statement.limit(100)).mappings()]
+        return [dict(row) for row in connection.execute(statement.limit(limit)).mappings()]
 
 
 def _active_feature():
@@ -271,8 +283,8 @@ def _active_feature():
     ).scalar_subquery().label("feature_payload")
 
 
-def _read_feature_rows(request, statement):
-    rows = _list_records(request, statement)
+def _read_feature_rows(request, statement, limit=100):
+    rows = _list_records(request, statement, limit)
     for row in rows:
         if isinstance(row["feature_payload"], dict):
             # 缓存键只供受控 GLB 路由读取，台账只提供特征值。
@@ -280,7 +292,7 @@ def _read_feature_rows(request, statement):
     return rows
 
 
-def _ledger_page(request, query, status, after_id, name, md5, uploader_id):
+def _ledger_page(request, query, status, after_id, name, md5, uploader_id, limit):
     query = query.where(Model.id > after_id)
     if status is not None:
         query = query.where(Model.status == status)
@@ -295,7 +307,7 @@ def _ledger_page(request, query, status, after_id, name, md5, uploader_id):
         Model.uploader_id, User.username.label("uploader_name"), Model.uploaded_at, Model.approved_at,
         Model.selected_count, Model.reject_or_error_reason, Model.is_public_demo, _active_feature(),
     ).join(User, User.id == Model.uploader_id).order_by(Model.id)
-    return _read_feature_rows(request, statement)
+    return _read_feature_rows(request, statement, limit)
 
 
 def _model_summary(actor, *, model_id=None, enterprise_id=None):

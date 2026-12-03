@@ -16,6 +16,7 @@ const uploadReasons = {
   FILE_TOO_LARGE: "文件超过大小上限",
 };
 const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+const ledgerPageSize = 30;
 
 function LedgerMetrics({ rows, ready, pendingCount }) {
   const count = rows.length;
@@ -160,16 +161,61 @@ function UploadBatch({ admin, enterprises, token, onExpired, onUploaded }) {
   </section>;
 }
 
-function ReviewBatch({ selected, token, onExpired, onReviewed, disabled }) {
+function ReviewBatch({ selected, token, onExpired, onReviewed, rows, pageReady, disabled }) {
   const [action, setAction] = useState("approve");
   const [result, setResult] = useState(null);
+  const [statusError, setStatusError] = useState("");
   const review = useAction(onExpired);
+
+  useEffect(() => {
+    if (!pageReady || !result) return undefined;
+    const indexing = result.filter((row) => row.status === "INDEXING");
+    if (indexing.length === 0) return undefined;
+    const current = new Map(rows.map((row) => [row.id, row.status]));
+    const missing = indexing.map((row) => row.model_id).filter((id) => !current.has(id));
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    function update() {
+      const next = result.map((row) => {
+        const status = current.get(row.model_id);
+        return row.status === "INDEXING" && ["APPROVED", "PARSE_FAILED"].includes(status) ? { ...row, status } : row;
+      });
+      if (next.some((row, index) => row !== result[index])) {
+        setResult((previous) => previous === result ? next : previous);
+      }
+    }
+
+    // 待审核筛选或翻页会隐藏已审核模型，按编号补查，避免把未出现在本页误判为索引完成。
+    if (missing.length) {
+      platformRequest("/admin/models", token, { query: { model_ids: missing }, signal })
+        .then((records) => {
+          if (signal.aborted) return;
+          for (const row of records) current.set(row.id, row.status);
+          setStatusError("");
+          update();
+        })
+        .catch((failure) => {
+          if (signal.aborted) return;
+          if (failure.status === 401) onExpired();
+          else {
+            setStatusError("部分模型的索引状态查询失败，请刷新台账重试。");
+            update();
+          }
+        });
+    } else {
+      setStatusError("");
+      update();
+    }
+    return () => controller.abort();
+  }, [onExpired, pageReady, result, rows, token]);
 
   function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
     setResult(null);
+    setStatusError("");
     void review.run((signal) => {
       const data = reviewPayload(selected, action, {
         publicDemo: values.get("public_demo") === "on", reason: values.get("reason") ?? "",
@@ -203,13 +249,14 @@ function ReviewBatch({ selected, token, onExpired, onReviewed, disabled }) {
         模型 #{row.model_id} · {statuses[row.status] ?? "已处理或不存在"}
         {row.warning_code === "MODEL_SOURCE_CLEANUP_FAILED" && " · 原件清理失败"}
       </li>)}</ul>
+      {statusError && <p role="status">{statusError}</p>}
     </details>}
   </>;
 }
 
 /** 挂载企业或管理员台账，以 token 请求数据，401 调用 onExpired。onPendingCount 接收当前页待审数量。 */
 export function ModelLedger({ token, onExpired, admin = false, enterprises = [], onPendingCount }) {
-  const page = usePage(admin ? "/admin/models" : "/enterprise/models", token, onExpired);
+  const page = usePage(admin ? "/admin/models" : "/enterprise/models", token, onExpired, ledgerPageSize);
   const [selected, setSelected] = useState(() => new Set());
   const [copyNotice, setCopyNotice] = useState(null);
   const pending = page.rows.filter((row) => row.status === "PENDING");
@@ -239,10 +286,19 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
     page.refresh();
   }
 
+  function applyFilters(filters) {
+    setSelected(new Set());
+    page.apply(filters);
+  }
+
   function search(event) {
     event.preventDefault();
-    setSelected(new Set());
-    page.apply(Object.fromEntries(new FormData(event.currentTarget)));
+    applyFilters(Object.fromEntries(new FormData(event.currentTarget)));
+  }
+
+  function changeFilter(event) {
+    const { name, value } = event.currentTarget;
+    applyFilters({ ...page.filters, [name]: value });
   }
 
   return <div className="platform-stack">
@@ -257,17 +313,19 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
         <button type="button" className="outline-button" onClick={refresh}>刷新台账</button>
       </div>
       <form className={`platform-form ledger-filters ${admin ? "with-enterprise" : ""}`} onSubmit={search}>
-        <label>状态<select name="status">
+        <label>状态<select name="status" onChange={changeFilter}>
           <option value="">全部状态</option>
           {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
-        {admin && <label>所属企业<EnterpriseSelect name="enterprise_id" enterprises={enterprises} emptyLabel="全部企业" /></label>}
+        {admin && <label>所属企业<EnterpriseSelect name="enterprise_id" enterprises={enterprises} emptyLabel="全部企业"
+          onChange={changeFilter} /></label>}
         <label>模型名称<input name="name" placeholder="如 PLATE-001" maxLength={255} /></label>
         <label>MD5<input name="md5" placeholder="完整 MD5" pattern="[a-fA-F0-9]{32}" maxLength={32} /></label>
         <label>上传人编号<input name="uploader_id" placeholder="数字编号" inputMode="numeric" pattern="[1-9][0-9]{0,18}" /></label>
         <button className="outline-button" type="submit">筛选</button>
       </form>
-      {admin && <ReviewBatch selected={selected} token={token} onExpired={onExpired} onReviewed={refresh} disabled={page.loading} />}
+      {admin && <ReviewBatch selected={selected} token={token} onExpired={onExpired} onReviewed={refresh}
+        rows={page.rows} pageReady={pageReady} disabled={page.loading} />}
       {page.rows.length > 0 && <div className="platform-table-wrap ledger-table-wrap" tabIndex={0}
         role="region" aria-labelledby="ledger-heading">
         <table className="platform-table" aria-label="模型台账">

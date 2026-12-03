@@ -5,8 +5,8 @@ import { platformRequest } from "./api.js";
 
 const pageSize = 100;
 
-/** 读取 path 的游标分页。切换筛选或页面时取消旧请求，401 交给登录态处理。 */
-export function usePage(path, token, onExpired) {
+/** 以 token 读取 path 的游标分页并返回行、状态和导航操作。size 可指定支持 limit 的接口页长，401 调用 onExpired。 */
+export function usePage(path, token, onExpired, size = pageSize) {
   const [filters, setFilters] = useState({});
   const [history, setHistory] = useState(["0"]);
   const [revision, setRevision] = useState(0);
@@ -15,13 +15,20 @@ export function usePage(path, token, onExpired) {
   const current = snapshot?.filters === filters && snapshot.afterId === afterId && snapshot.revision === revision;
   const rows = current ? snapshot.rows : [];
   const [error, loading] = current ? [snapshot.error, false] : ["", true];
+  const hasNext = current && snapshot.hasNext;
+  const lookAhead = size < pageSize;
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    platformRequest(path, token, { query: { ...filters, after_id: afterId }, signal })
+    // 可指定条数的接口多取一条判断是否还有下一页，翻页游标仍取最后一条可见记录。
+    const query = { ...filters, after_id: afterId, limit: lookAhead ? size + 1 : undefined };
+    platformRequest(path, token, { query, signal })
       .then((records) => {
-        if (!signal.aborted) setSnapshot({ filters, afterId, revision, rows: records, error: "" });
+        if (!signal.aborted) setSnapshot({
+          filters, afterId, revision, rows: lookAhead ? records.slice(0, size) : records, error: "",
+          hasNext: lookAhead ? records.length > size : records.length === size,
+        });
       })
       .catch((failure) => {
         if (signal.aborted) return;
@@ -29,16 +36,16 @@ export function usePage(path, token, onExpired) {
         setSnapshot({ filters, afterId, revision, rows: [], error: failure.message });
       });
     return () => controller.abort();
-  }, [path, token, filters, afterId, revision, onExpired]);
+  }, [path, token, filters, afterId, revision, onExpired, size, lookAhead]);
 
   return {
-    rows, error, loading, number: history.length, hasNext: rows.length === pageSize,
+    rows, error, loading, filters, number: history.length, hasNext,
     apply(query) { setFilters(query); setHistory(["0"]); },
     refresh() { setRevision((value) => value + 1); },
     back() { setHistory((previous) => previous.length > 1 ? previous.slice(0, -1) : previous); },
     next() {
       const cursor = rows.at(-1)?.id ?? rows.at(-1)?.rule_id;
-      if (rows.length === pageSize) setHistory((previous) => [...previous, cursor]);
+      if (hasNext) setHistory((previous) => [...previous, cursor]);
     },
   };
 }

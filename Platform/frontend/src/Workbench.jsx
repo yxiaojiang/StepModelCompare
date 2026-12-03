@@ -119,8 +119,9 @@ function Upload({ file, run, signedIn, busy, onFile, onSubmit, onResume }) {
 /** 挂载可登录并执行 STEP 检索的工作台。后台 API 通过同源 /api 访问。 */
 export function Workbench() {
   const [session, setSession] = useState(() => loadTabSession());
-  const [view, setView] = useState("workbench");
-  const [visitedViews, setVisitedViews] = useState(() => new Set(["workbench"]));
+  const [view, setView] = useState(() =>
+    navigationFor(session?.role).find(({ id }) => id === session?.view)?.id ?? "workbench");
+  const [visitedViews, setVisitedViews] = useState(() => new Set([view]));
   const [signingIn, setSigningIn] = useState(false);
   const [notice, setNotice] = useState("");
   const [file, setFile] = useState(null);
@@ -245,6 +246,7 @@ export function Workbench() {
     setDetails(null);
     setView(next);
     setVisitedViews((prev) => prev.has(next) ? prev : new Set(prev).add(next));
+    if (session) setSession(saveTabSession({ ...session, view: next }));
   }
 
   return <>
@@ -273,12 +275,6 @@ export function Workbench() {
           )}
         </div>
       </header>
-      {currentView === "workbench" && <div className="boundary" role="note">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" strokeLinecap="round" />
-        </svg>
-        <div><strong>工程边界提示：</strong>相似度分数仅用于检索、排序和差异辅助检查，不能单独等同于工程替代放行结论；最终采用须由工程负责人确认。</div>
-      </div>}
     </div>
     <main className="page">
       {notice && <p className="session-notice" role="status">{notice}</p>}
@@ -297,7 +293,8 @@ export function Workbench() {
         <div key={id} className="tab-panel-stage" id={`mode-panel-${id}`} role="tabpanel"
           aria-labelledby={`mode-tab-${id}`} hidden={currentView !== id}>
           {visitedViews.has(id) && (id === "ledger" ? <ModelLedger {...platformProps} />
-            : id === "admin" ? <Administration {...platformProps} />
+            : id === "admin" ? <Administration {...platformProps} initialTab={session.adminTab}
+              onTabChange={(adminTab) => setSession(saveTabSession({ ...session, adminTab }))} />
               : <BindEnterprise {...platformProps} onBound={() => signOut("企业已绑定，请重新登录以启用企业权限。")} />)}
         </div>)}
     </main>

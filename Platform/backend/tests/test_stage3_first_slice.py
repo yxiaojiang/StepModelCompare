@@ -215,8 +215,9 @@ class VisibilityAndQuotaTests(unittest.TestCase):
             self._enqueue(5, now)
         with self.engine.begin() as connection:
             connection.execute(update(CompareJob).where(CompareJob.id == jobs[0]).values(status="RUNNING"))
-        self.assertEqual(reap_expired_trial_quota(self.engine, now + timedelta(seconds=212)), 5)
-        self.assertFalse(commit_trial_results(self.engine, jobs[0], [], now=now + timedelta(seconds=213)))
+        expires_at = now + timedelta(seconds=Settings().reaper_ttl)
+        self.assertEqual(reap_expired_trial_quota(self.engine, expires_at), 5)
+        self.assertFalse(commit_trial_results(self.engine, jobs[0], [], now=expires_at + timedelta(seconds=1)))
         with self.engine.connect() as connection:
             self.assertEqual(len(connection.execute(select(CompareJob.id)).all()), 5)
             self.assertEqual(connection.execute(select(CompareResult).where(CompareResult.job_id == jobs[0])).all(), [])

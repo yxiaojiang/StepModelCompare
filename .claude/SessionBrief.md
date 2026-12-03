@@ -13,9 +13,9 @@
   - 鉴权缓存与即时失效：`users.auth_version` + 有界 LRU/TTL 内存缓存（仅缓成功项，键 `HMAC-SHA256(pepper, uid:auth_version:pwd)`）+ 改密/禁用/锁定/改权递增 `auth_version` + 未命中前 IP+账号双限流。
   - 版本化特征：`model_features(model_id, feature_version, ...)` + `active_feature_version` 全局指针，升级全库就绪并增量补齐后再原子切换；首期不跨企业共享底层几何缓存。
 - **前端选型**：用户于 2026-11-28 确定使用 React，三维查看器采用本地打包的 Three.js。
-- **Git 现状**：`feat/platform-v1` 已保留并合并入 `main`，`apple-ui` 分支的前端 Apple Liquid Glass 改造已完成并通过 `STEP-PLAT-011` 第 2 轮独立审核，准备提交并推送；`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
+- **Git 现状**：`feat/platform-v1` 已合并入 `main`。`apple-ui` 的 STEP-PLAT-011 已独立审核通过并推送（`011e843`）。STEP-PLAT-012 台账和标签页交互调整已独立审核通过并归档。`Demo/` 与标签 `demo-v0.3.1` 冻结保留。
 - **前端 UI 改版方案已定稿**：用户已确认采用 [apple-a1-liquid-glass.html](../Docs/ui-prototypes/apple-a1-liquid-glass.html)（Apple Liquid Glass 液态流光玻璃精修版：极光弥散光场 + 悬浮液态毛玻璃顶栏/卡片 + 顶栏与二级 Tab 液态滑动胶囊动效 + 液态玻璃账户弹窗菜单与 Select + SF Pro/PingFang SC/Inter/Noto Sans SC 苹果风字体栈 + 原生 120% 舒展呼吸比例，16px 正文 / 46px 控件 / 1500px 宽画布）。
-- **本地闭环**：STEP-PLAT-008～010 已全部独立审核通过并归档。STEP-PLAT-011 前端液态玻璃改造已独立审核通过，`PLAT-011-P1-1`、`PLAT-011-P2-1` 已解决，`PLAT-011-P2-2` 已登记延期。见 [当前审核记录](../CRDocs/REVIEW.md) · [有效延期项](../CRDocs/DEFERRED.md)。
+- **本地闭环**：STEP-PLAT-008～012 已独立审核通过并归档。台账全库汇总仍由 `PLAT-011-P2-2` 跟踪。见 [代码审查状态](../CRDocs/STATUS.md) · [有效延期项](../CRDocs/DEFERRED.md)。
 - **一键本地部署与构建面板**：根目录 `deploy.bat` + `Tools/Scripts/DeployPanelServer.py` / `DeployPanel.html` 一键部署面板及 `Tools/BuildPanel.bat` 构建面板已就位，本机 PostgreSQL 18 + Nginx 部署至 `Deploy/`（已加入 `.gitignore`）实测通过。
 
 ## 未决前提（阶段 1 签认冻结）
@@ -31,5 +31,4 @@
 - [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)
 
 ## 下一步
-1. 提交并推送已通过审核的 `apple-ui` 前端改造，保留 `CRDocs` 审核证据和 `PLAT-011-P2-2` 延期项。
-2. 客户样本和服务器清单到位后，执行样本盘点、正例集和目标环境契约签认，随后联调并完成现场六大验收。
+1. 客户样本和服务器清单到位后，执行样本盘点、正例集和目标环境契约签认，随后联调并完成现场六大验收。

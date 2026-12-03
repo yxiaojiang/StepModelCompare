@@ -120,9 +120,14 @@ function json(body) {
   return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** 访问台账或管理接口。查询为公开筛选条件，凭证仅经请求头或 JSON 请求体传递。 */
+/** 访问台账或管理接口，返回 JSON 或抛出请求错误。query 的数组值以重复的查询参数传递。 */
 export async function platformRequest(path, token, { query, data, body, method, signal } = {}) {
-  const params = new URLSearchParams(Object.entries(query ?? {}).filter(([, value]) => value != null && value !== ""));
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query ?? {})) {
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry != null && entry !== "") params.append(key, entry);
+    }
+  }
   const suffix = params.size ? "?" + params : "";
   return readBody(await request(path + suffix, token, {
     ...(data === undefined ? { body } : json(data)),

@@ -415,6 +415,19 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(client.get(path, auth=self.admin, params={"after_id": 2**63 - 1}).json(), [])
             self.assertEqual(client.get(path, auth=self.admin, params={"after_id": 2**63}).status_code, 422)
             self.assertEqual(client.get(path, auth=self.admin, params={"status": "ANY"}).status_code, 422)
+            page = client.get(path, auth=self.admin, params={"limit": 1}).json()
+            self.assertEqual([row["id"] for row in page], [pending["model_id"]])
+            page = client.get(path, auth=self.admin, params={"after_id": pending["model_id"], "limit": 1}).json()
+            self.assertEqual([row["id"] for row in page], [rejected["model_id"]])
+            page = client.get(path, auth=self.admin, params={"model_ids": [direct["model_id"], 2**63 - 1]}).json()
+            self.assertEqual([(row["id"], row["status"]) for row in page], [(direct["model_id"], "INDEXING")])
+            for params in ({"limit": 0}, {"limit": 101}, {"model_ids": [0]}, {"model_ids": [2**63]}):
+                self.assertEqual(client.get(path, auth=self.admin, params=params).status_code, 422)
+            self.assertEqual(client.get(path, auth=self.members[0], params={"model_ids": [direct["model_id"]]}).status_code, 403)
+            path_enterprise = "/api/v1/enterprise/models"
+            enterprise_page = client.get(path_enterprise, auth=self.members[0], params={"limit": 1}).json()
+            self.assertEqual([row["id"] for row in enterprise_page], [pending["model_id"]])
+            self.assertEqual(client.get(path_enterprise, auth=self.members[0], params={"limit": 101}).status_code, 422)
 
             batch = path + "/batch-review"
             rejected_id = rejected["model_id"]

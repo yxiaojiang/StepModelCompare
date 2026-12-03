@@ -1,4 +1,4 @@
-/* 悬浮顶栏、分段导航、固定工程提示和账户菜单。 */
+/* 悬浮顶栏、分段导航和账户菜单。 */
 .topbar-wrap, .page {
   max-width: var(--canvas-width);
   margin-inline: auto;
@@ -11,11 +11,9 @@
   margin-top: 16px;
   pointer-events: none;
 }
-.topbar, .boundary { pointer-events: auto; }
 .topbar {
   position: relative;
-  /* 账号菜单随顶栏覆盖同一吸顶容器内的工程边界提示。 */
-  z-index: 2;
+  pointer-events: auto;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -50,23 +48,6 @@
   color: #fff;
   box-shadow: 0 8px 20px rgba(0, 113, 227, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
 }
-.boundary {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: var(--page-gap);
-  padding: 16px 22px;
-  border: 1px solid rgba(251, 146, 60, 0.38);
-  border-radius: 20px;
-  background: rgba(255, 247, 237, 0.88);
-  backdrop-filter: blur(20px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86);
-  color: #9a3412;
-  font-size: 15px;
-}
-.boundary svg { flex: none; }
 
 .glass-tabs {
   position: relative;
@@ -286,7 +267,7 @@
   .context-pill { display: none; }
 }
 @media (max-width: 760px) {
-  html { scroll-padding-top: 245px; }
+  html { scroll-padding-top: 145px; }
   .topbar-wrap { top: 10px; margin-top: 10px; }
   .topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding: 8px 14px; }
   .topbar::before { border-radius: 26px; }
@@ -296,13 +277,6 @@
   .brand h1 { font-size: 16px; }
   .brand-mark { width: 36px; height: 36px; border-radius: 12px; }
   .page { padding-block: 18px 40px; }
-  .boundary {
-    gap: 8px;
-    margin-top: 10px;
-    padding: 8px 12px;
-    font-size: 14px;
-    line-height: 1.45;
-  }
   .glass-tabs button { padding-inline: 15px; }
 }
 @media (max-width: 460px) {
