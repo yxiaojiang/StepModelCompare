@@ -95,4 +95,4 @@
 | 用户指令关键词 | 执行脚本路径 | 行为规范与说明 |
 | :--- | :--- | :--- |
 | **“打开构建面板”** | `Tools/BuildPanel.bat` | 启动本地回环网页构建控制台，可视化运行 `Platform/backend` 语法检查、pytest 测试与 Alembic 迁移状态检查（不触碰冻结的 `Demo/` 目录）。 |
-| **“打开部署面板”** | `deploy.bat` | 启动本地回环网页一键部署面板（`Tools/Scripts/DeployPanelServer.py`），将虚拟环境、前端产物、模型仓库与运行日志统一部署并启停于 `Deploy/`（已加入 `.gitignore`）。 |
+| **“打开部署面板”** | `deploy.pyw` | 双击启动 Windows 桌面部署面板，将虚拟环境、前端产物、模型仓库与日志部署到 `Deploy/` 并管理服务启停（`Deploy/` 已加入 `.gitignore`）。关闭面板后已启动的平台服务继续运行。 |

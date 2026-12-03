@@ -227,14 +227,14 @@ $env:PYTHONPATH = (Resolve-Path Platform/backend).Path
 
 ### 5.6 使用一键部署面板与已部署的 `Deploy/` 目录（推荐）
 
-如果不熟悉 PowerShell 命令行，可直接使用仓库根目录的 `deploy.bat` 图形化一键部署面板，将运行环境、前端产物、模型仓库和日志统一部署到 `D:\TEmp\StepModelCompare\Deploy`（完整部署教程与注意点见 [STEP 平台部署帮助](STEP平台部署帮助.md)）。
+双击仓库根目录的 `deploy.pyw` 可打开 Windows 桌面部署面板，将运行环境、前端产物、模型仓库和日志统一部署到 `D:\TEmp\StepModelCompare\Deploy`。详见 [STEP 平台部署帮助](STEP平台部署帮助.md)。
 
 已部署到 `D:\TEmp\StepModelCompare\Deploy` 后的日常使用方法：
 
-1. **直接访问工作台**：部署成功后，Nginx 与后端以独立后台进程运行，关闭 `deploy.bat` 黑框不会中断服务；直接浏览器打开 `http://127.0.0.1:8080`（或你配置的端口）即可使用。
-2. **电脑重启或停止后重新启动**：确认本机 PostgreSQL 服务已启动 → 双击 `deploy.bat` → 路径、端口与密钥会自动从 `Deploy\deploy-config.json` 回填 → 填入 `step_local` 数据库密码 → 点击 **「▶️ 仅启动服务」**。
-3. **停止服务与检查状态**：在部署面板点击 **「⏹️ 停止服务」** 可优雅关闭 Nginx 与后端；点击 **「🩺 健康检查」** 可随时查看服务和数据库状态。
-4. **更新代码后重新部署**：拉取新代码后打开 `deploy.bat`，填入数据库密码，勾选「跳过 pip install 加速部署」（若未新增 Python 依赖），点击 **「🚀 一键部署并启动」** 即可自动停旧服务、重新构建前端、迁移数据库并重启。
+1. 部署成功后可关闭桌面面板，并在浏览器访问 `http://127.0.0.1:8080`（或配置的网页端口）。Nginx 与后端继续在后台运行。
+2. 电脑重启或服务停止后，确认本机 PostgreSQL 服务已启动，双击 `deploy.pyw`，填入应用数据库密码并点击「仅启动服务」。路径、端口与密钥会从 `Deploy\deploy-config.json` 回填。
+3. 点击「停止服务」可关闭 Nginx，并让后端等待在途任务结束后退出。点击「健康检查」可查看服务和数据库状态。
+4. 更新代码后打开 `deploy.pyw`，填入数据库密码，按需勾选「复用已安装的后端依赖」，再点击「部署并启动」。面板会停止旧服务、重新构建前端、迁移数据库并重启。
 5. **目录与备份提醒**：`Deploy\vault` 存放已入库的 STEP 原件和 GLB 预览文件，`Deploy\runtime` 存放 Nginx 配置和后端日志（排错首选 `backend.error.log`）；`Deploy/` 已加入 `.gitignore`，不会提交到 Git，请勿随意删除 `Deploy\vault` 或更改 `Deploy\deploy-config.json` 中的 `auth_pepper`。
 
 ## 六、普通用户操作步骤

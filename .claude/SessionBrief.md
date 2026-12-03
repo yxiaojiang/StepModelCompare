@@ -17,7 +17,7 @@
 - **前端 UI 改版方案已定稿**：用户已确认采用 [apple-a1-liquid-glass.html](../Docs/ui-prototypes/apple-a1-liquid-glass.html)（Apple Liquid Glass 液态流光玻璃精修版：极光弥散光场 + 悬浮液态毛玻璃顶栏/卡片 + 顶栏与二级 Tab 液态滑动胶囊动效 + 液态玻璃账户弹窗菜单与 Select + SF Pro/PingFang SC/Inter/Noto Sans SC 苹果风字体栈 + 原生 120% 舒展呼吸比例，16px 正文 / 46px 控件；原型基线 1500px，STEP-PLAT-013 后共享工作台最大宽度为 1760px）。
 - **本地闭环**：STEP-PLAT-008～014 已独立审核通过并归档。`PLAT-011-P2-2` 已核销；当前仍有效的延期项见 [有效延期项](../CRDocs/DEFERRED.md)。
 - **最近前端交付**：STEP-PLAT-014 已归档，范围为台账局部翻页、固定玻璃顶栏与 5 秒统计更新。详见 [审核归档](../CRDocs/archive/2026-12-03_STEP-PLAT-014_台账局部翻页与统计动效/INDEX.md)。
-- **一键本地部署与构建面板**：根目录 `deploy.bat` + `Tools/Scripts/DeployPanelServer.py` / `DeployPanel.html` 一键部署面板及 `Tools/BuildPanel.bat` 构建面板已就位，本机 PostgreSQL 18 + Nginx 部署至 `Deploy/`（已加入 `.gitignore`）实测通过。
+- **一键本地部署与构建面板**：根目录 `deploy.pyw` 打开 Windows 桌面部署面板，部署逻辑由 `Tools/Scripts/DeployActions.py` 执行。工作台仍由 Nginx 和 FastAPI 独立提供。`Tools/BuildPanel.bat` 为构建面板入口。`STEP-TOOLS-001` 已由用户独立实际操作确认并归档为 `APPROVED`，与 `STEP-PLAT-011`～`014` 的前端改造任务边界分离。
 
 ## 未决前提（阶段 1 签认冻结）
 - 客户 20–50 件真实 `.stp` 样本盘点（协议、语义 PMI 可读率、材料填写率、闭合/开壳/多实体占比、单件 OCCT 与单次 `igl` ICP 耗时）。
@@ -26,7 +26,7 @@
 
 ## 最近交付索引
 - [当前待推进](Plan.md) · [详细开发计划](../Docs/STEP模型相似度对比与检索系统详细开发计划.md) · [详细开发设计文档](../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md)
-- [STEP 平台部署帮助](../Docs/STEP平台部署帮助.md)：Windows 一键部署面板（`deploy.bat`）、`Deploy/` 目录说明、日常启停与维护注意点
+- [STEP 平台部署帮助](../Docs/STEP平台部署帮助.md)：Windows 桌面部署面板（`deploy.pyw`）、`Deploy/` 目录说明、日常启停与维护注意点
 - [STEP 平台操作帮助](../Docs/STEP平台操作帮助.md)：Windows 本地部署、管理员初始化、浏览器及 SDK 测试步骤（含 5.6 节 `Deploy/` 日常使用）
 - [多企业平台模块记忆](contexts/08-similarity-platform.md) · [Demo 模块记忆](contexts/07-customer-demo.md)
 - [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)

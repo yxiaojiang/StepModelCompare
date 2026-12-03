@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""StepModelCompare 本地一键部署面板服务（仅监听 127.0.0.1）。"""
+"""执行 Windows 本地部署与启停，由桌面面板在后台线程调用。
+
+使用 Python 标准库调度现有 Python、npm、Nginx 与 PostgreSQL 环境。
+业务服务以独立进程运行，通过运行目录中的状态文件跨面板会话管理。
+"""
 
 from __future__ import annotations
 
 import ctypes
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import logging
 import os
 from pathlib import Path
-import secrets
 import shutil
 import socket
 import subprocess
 import sys
-import threading
 import time
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 import urllib.request
-import webbrowser
 
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
@@ -29,32 +30,22 @@ BACKEND_DIR = PLATFORM_DIR / "backend"
 FRONTEND_DIR = PLATFORM_DIR / "frontend"
 DEPLOY_TEMPLATE_DIR = PLATFORM_DIR / "deploy"
 DEFAULT_DEPLOY_DIR = PROJECT_ROOT / "Deploy"
-HTML_PATH = SCRIPTS_DIR / "DeployPanel.html"
-
-PANEL_TOKEN = secrets.token_urlsafe(32)
-LOCK = threading.RLock()
-TASK_STATE: dict[str, object] = {
-    "running": False,
-    "action": None,
-    "action_name": None,
-    "started_at": None,
-    "exit_code": None,
-    "lines": [],
-    "last_origin": None,
-}
+LOGGER = logging.getLogger(__name__)
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
 def now_iso() -> str:
+    """返回当前 UTC 时间的 ISO 8601 字符串。"""
     return datetime.now(timezone.utc).isoformat()
 
 
 def log(msg: str) -> None:
-    ts = datetime.now().strftime("%H:%M:%S")
-    with LOCK:
-        TASK_STATE["lines"].append(f"[{ts}] {msg}")
+    """将部署进度消息 msg 交给面板日志处理器，无返回值。"""
+    LOGGER.info(msg)
 
 
 def is_pid_alive(pid: int | None) -> bool:
+    """按进程号 pid 查询进程是否仍在运行，无效或不可查询时返回 False。"""
     if not pid or pid <= 0:
         return False
     if os.name == "nt":
@@ -79,6 +70,7 @@ def is_pid_alive(pid: int | None) -> bool:
 
 
 def check_tcp_open(host: str, port: int, timeout: float = 0.6) -> bool:
+    """在 timeout 秒内尝试连接指定 host 和 port，返回 TCP 是否可达。"""
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return True
@@ -87,6 +79,7 @@ def check_tcp_open(host: str, port: int, timeout: float = 0.6) -> bool:
 
 
 def check_port_free(port: int) -> bool:
+    """检查回环地址的 port 是否可绑定，返回可用状态。"""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
         try:
@@ -97,28 +90,34 @@ def check_port_free(port: int) -> bool:
 
 
 def detect_python313() -> dict[str, object]:
-    candidates: list[str] = []
-    if sys.version_info >= (3, 13):
-        candidates.append(sys.executable)
-    for p in (r"C:\Python313\python.exe",):
-        if Path(p).is_file() and p not in candidates:
-            candidates.append(p)
-    found = shutil.which("python")
-    if found and found not in candidates:
-        candidates.append(found)
-    for cand in candidates:
+    """检测 Python 3.13，返回可用状态、控制台解释器路径和版本。"""
+    executable = Path(sys.executable)
+    if executable.name.lower() == "pythonw.exe":
+        executable = executable.with_name("python.exe")
+    commands = [[str(executable)]]
+    launcher = shutil.which("py.exe")
+    if launcher:
+        commands.append([launcher, "-3.13"])
+    for candidate in (Path(r"C:\Python313\python.exe"), shutil.which("python")):
+        if candidate and Path(candidate).is_file():
+            commands.append([str(candidate)])
+    probe = "import sys; print(sys.executable); print(sys.version.split()[0])"
+    for command in commands:
         try:
             out = subprocess.check_output(
-                [cand, "--version"], text=True, stderr=subprocess.STDOUT, timeout=5
-            ).strip()
-            if "3.13" in out:
-                return {"ok": True, "path": cand, "version": out}
-        except Exception:
+                [*command, "-X", "utf8", "-c", probe],
+                encoding="utf-8", stderr=subprocess.STDOUT, timeout=5, creationflags=NO_WINDOW,
+            )
+            path, version = out.strip().splitlines()
+            if version.split(".")[:2] == ["3", "13"]:
+                return {"ok": True, "path": path, "version": f"Python {version}"}
+        except (OSError, subprocess.SubprocessError, ValueError):
             continue
     return {"ok": False, "path": "", "version": "未检测到 Python 3.13"}
 
 
 def detect_npm() -> dict[str, object]:
+    """检测 Node.js 与 npm，返回可用状态、npm 路径和版本。"""
     npm_path = shutil.which("npm.cmd") or shutil.which("npm")
     if not npm_path and Path(r"C:\Program Files\nodejs\npm.cmd").is_file():
         npm_path = r"C:\Program Files\nodejs\npm.cmd"
@@ -127,8 +126,8 @@ def detect_npm() -> dict[str, object]:
         node_path = r"C:\Program Files\nodejs\node.exe"
     if npm_path and node_path:
         try:
-            node_v = subprocess.check_output([node_path, "-v"], text=True, timeout=5).strip()
-            npm_v = subprocess.check_output([npm_path, "-v"], text=True, timeout=5).strip()
+            node_v = subprocess.check_output([node_path, "-v"], text=True, timeout=5, creationflags=NO_WINDOW).strip()
+            npm_v = subprocess.check_output([npm_path, "-v"], text=True, timeout=5, creationflags=NO_WINDOW).strip()
             return {"ok": True, "path": npm_path, "version": f"Node {node_v} / npm {npm_v}"}
         except Exception:
             pass
@@ -136,6 +135,7 @@ def detect_npm() -> dict[str, object]:
 
 
 def detect_nginx() -> dict[str, object]:
+    """检测 Windows 上的 Nginx，返回可用状态、程序路径与版本。"""
     candidates: list[str] = []
     which_nginx = shutil.which("nginx.exe") or shutil.which("nginx")
     if which_nginx:
@@ -157,7 +157,7 @@ def detect_nginx() -> dict[str, object]:
             pass
     for cand in candidates:
         try:
-            proc = subprocess.run([cand, "-v"], capture_output=True, text=True, timeout=5)
+            proc = subprocess.run([cand, "-v"], capture_output=True, text=True, timeout=5, creationflags=NO_WINDOW)
             ver = (proc.stderr or proc.stdout).strip()
             return {"ok": True, "path": cand, "version": ver or "已检测到 nginx.exe"}
         except Exception:
@@ -166,6 +166,7 @@ def detect_nginx() -> dict[str, object]:
 
 
 def detect_postgres(host: str = "127.0.0.1", port: int = 5432) -> dict[str, object]:
+    """检测 host 和 port 的数据库端口及本机 psql，返回连接状态、路径与版本。"""
     psql_path = shutil.which("psql.exe") or shutil.which("psql") or ""
     if not psql_path:
         pg_root = Path(r"C:\Program Files\PostgreSQL")
@@ -180,7 +181,7 @@ def detect_postgres(host: str = "127.0.0.1", port: int = 5432) -> dict[str, obje
     ver = ""
     if psql_path:
         try:
-            ver = subprocess.check_output([psql_path, "--version"], text=True, timeout=5).strip()
+            ver = subprocess.check_output([psql_path, "--version"], text=True, timeout=5, creationflags=NO_WINDOW).strip()
         except Exception:
             ver = "已找到 psql.exe"
     if port_open:
@@ -192,16 +193,19 @@ def detect_postgres(host: str = "127.0.0.1", port: int = 5432) -> dict[str, obje
 
 
 def load_saved_config(deploy_dir: Path) -> dict[str, object]:
+    """读取 deploy_dir 中的设置；文件缺失、不可读或格式无效时返回空字典。"""
     cfg_file = deploy_dir / "deploy-config.json"
     if cfg_file.is_file():
         try:
-            return json.loads(cfg_file.read_text(encoding="utf-8"))
+            config = json.loads(cfg_file.read_text(encoding="utf-8"))
+            return config if isinstance(config, dict) else {}
         except Exception:
             return {}
     return {}
 
 
 def save_config(deploy_dir: Path, cfg: dict[str, object]) -> None:
+    """将 cfg 中的可持久化字段保存到 deploy_dir。写入失败时抛出 OSError。"""
     deploy_dir.mkdir(parents=True, exist_ok=True)
     # 不把明文数据库管理员密码或平台管理员密码落盘，只保存路径、端口、非密码字段和持久化密钥。
     to_save = {
@@ -226,10 +230,13 @@ def save_config(deploy_dir: Path, cfg: dict[str, object]) -> None:
         "activate_default_rule": bool(cfg.get("activate_default_rule", True)),
     }
     cfg_file = deploy_dir / "deploy-config.json"
-    cfg_file.write_text(json.dumps(to_save, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = cfg_file.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(to_save, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, cfg_file)
 
 
 def read_runtime_state(runtime_dir: Path) -> dict[str, object] | None:
+    """从 runtime_dir 读取当前服务状态；没有有效记录时返回 None。"""
     state_file = runtime_dir / "state.json"
     if not state_file.is_file():
         return None
@@ -240,6 +247,7 @@ def read_runtime_state(runtime_dir: Path) -> dict[str, object] | None:
 
 
 def write_runtime_state(runtime_dir: Path, state: dict[str, object]) -> None:
+    """原子写入 runtime_dir 下的服务状态 state。写入失败时抛出 OSError。"""
     runtime_dir.mkdir(parents=True, exist_ok=True)
     tmp = runtime_dir / "state.json.tmp"
     target = runtime_dir / "state.json"
@@ -247,7 +255,14 @@ def write_runtime_state(runtime_dir: Path, state: dict[str, object]) -> None:
     os.replace(tmp, target)
 
 
+def get_runtime_dir(cfg: dict[str, object]) -> Path:
+    """根据 cfg 返回绝对运行目录，未填写时使用部署目录下的 runtime。"""
+    deploy_dir = Path(str(cfg.get("deploy_dir") or DEFAULT_DEPLOY_DIR)).resolve()
+    return Path(str(cfg.get("runtime_dir") or (deploy_dir / "runtime"))).resolve()
+
+
 def format_nginx_path(p: Path) -> str:
+    """返回适用于 Nginx 配置的绝对路径；p 含不支持的字符时抛出 ValueError。"""
     resolved = str(p.resolve())
     if any(ch in resolved for ch in ('"', "$", "\r", "\n")):
         raise ValueError(f"Nginx 路径不能包含双引号、美元符号或换行：{resolved}")
@@ -255,6 +270,7 @@ def format_nginx_path(p: Path) -> str:
 
 
 def run_streamed(cmd: list[str], cwd: Path, env: dict[str, str], label: str) -> None:
+    """在 cwd 中用 env 执行 cmd，并按 label 串流输出；命令失败时抛出异常。"""
     log(f"▶ {label} ...")
     proc = subprocess.Popen(
         cmd,
@@ -267,6 +283,7 @@ def run_streamed(cmd: list[str], cwd: Path, env: dict[str, str], label: str) -> 
         encoding="utf-8",
         errors="replace",
         bufsize=1,
+        creationflags=NO_WINDOW,
     )
     assert proc.stdout is not None
     for line in proc.stdout:
@@ -279,6 +296,7 @@ def run_streamed(cmd: list[str], cwd: Path, env: dict[str, str], label: str) -> 
 
 
 def build_backend_env(cfg: dict[str, object], vault_dir: Path) -> dict[str, str]:
+    """根据 cfg 和 vault_dir 返回后端环境变量；缺少数据库密码或密钥时抛出 ValueError。"""
     db_host = str(cfg.get("db_host", "127.0.0.1")).strip()
     db_port = int(cfg.get("db_port", 5432))
     db_name = str(cfg.get("db_name", "step_local")).strip()
@@ -311,7 +329,7 @@ def build_backend_env(cfg: dict[str, object], vault_dir: Path) -> dict[str, str]
 
 
 def verify_db_connection(venv_python: Path, cfg: dict[str, object]) -> None:
-    """在启动后端前预检应用数据库连接，提前暴露密码错误或库不可用，避免干等探活超时。"""
+    """使用 venv_python 按 cfg 预检数据库连接。连接或执行失败时抛出异常。"""
     db_host = str(cfg.get("db_host", "127.0.0.1")).strip()
     db_port = int(cfg.get("db_port", 5432))
     db_name = str(cfg.get("db_name", "step_local")).strip()
@@ -359,7 +377,7 @@ def verify_db_connection(venv_python: Path, cfg: dict[str, object]) -> None:
 
 
 def init_postgres_db_with_venv(venv_python: Path, cfg: dict[str, object]) -> None:
-    """使用 PostgreSQL 超级管理员账号创建或更新应用角色密码，并确保目标数据库存在。"""
+    """使用 venv_python 和 cfg 中的管理凭据初始化数据库。缺少凭据或执行失败时抛出异常。"""
     pg_admin_user = str(cfg.get("pg_admin_user", "postgres")).strip() or "postgres"
     pg_admin_pass = str(cfg.get("pg_admin_password", ""))
     if not pg_admin_pass:
@@ -423,6 +441,7 @@ def init_postgres_db_with_venv(venv_python: Path, cfg: dict[str, object]) -> Non
 
 
 def stop_services(runtime_dir: Path) -> None:
+    """停止 runtime_dir 指定的服务。进程未退出时保留状态，并抛出 RuntimeError。"""
     state = read_runtime_state(runtime_dir)
     if not state:
         log("未发现运行中的服务状态文件（服务可能已停止）。")
@@ -436,16 +455,22 @@ def stop_services(runtime_dir: Path) -> None:
 
     if is_pid_alive(proxy_pid) and nginx_exe and prefix:
         log("▶ 正在停止 Nginx ...")
-        subprocess.run(
+        result = subprocess.run(
             [str(nginx_exe), "-p", str(prefix), "-c", "nginx.conf", "-s", "quit"],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=15,
+            creationflags=NO_WINDOW,
         )
+        if result.returncode and is_pid_alive(proxy_pid):
+            raise RuntimeError(f"Nginx 停止命令失败：{result.stderr.strip() or result.returncode}")
         for _ in range(40):
             if not is_pid_alive(proxy_pid):
                 break
             time.sleep(0.25)
+        if is_pid_alive(proxy_pid):
+            raise RuntimeError("Nginx 仍在退出，请稍后重试停止服务。")
         log("  Nginx 已停止。")
 
     if is_pid_alive(backend_pid):
@@ -456,20 +481,16 @@ def stop_services(runtime_dir: Path) -> None:
                 break
             time.sleep(0.5)
         if is_pid_alive(backend_pid):
-            log("  警告：后端仍在退出，可稍后再次点击停止。")
-        else:
-            log("  后端服务已停止。")
+            raise RuntimeError("后端仍在等待在途任务结束，请稍后重试停止服务。")
+        log("  后端服务已停止。")
 
-    for f in (runtime_dir / "state.json", stop_file):
-        if f.exists():
-            try:
-                f.unlink()
-            except OSError:
-                pass
+    stop_file.unlink(missing_ok=True)
+    (runtime_dir / "state.json").unlink(missing_ok=True)
     log("✅ 服务已全部停止。")
 
 
 def check_health(runtime_dir: Path) -> dict[str, object]:
+    """检查 runtime_dir 中记录的进程、数据库与前端，返回状态、说明及可用地址。"""
     state = read_runtime_state(runtime_dir)
     if not state:
         return {"ok": False, "message": "服务尚未启动。"}
@@ -501,10 +522,11 @@ def check_health(runtime_dir: Path) -> dict[str, object]:
         return {"ok": False, "origin": origin, "message": f"无法访问服务：{exc}"}
 
 
-def start_services_only(cfg: dict[str, object]) -> None:
-    deploy_dir = Path(str(cfg.get("deploy_dir", DEFAULT_DEPLOY_DIR))).resolve()
+def start_services_only(cfg: dict[str, object]) -> dict[str, object]:
+    """使用 cfg 启动已部署服务并返回健康结果。配置无效、启动或探活失败时抛出异常。"""
+    deploy_dir = Path(str(cfg.get("deploy_dir") or DEFAULT_DEPLOY_DIR)).resolve()
     vault_dir = Path(str(cfg.get("vault_dir") or (deploy_dir / "vault"))).resolve()
-    runtime_dir = Path(str(cfg.get("runtime_dir") or (deploy_dir / "runtime"))).resolve()
+    runtime_dir = get_runtime_dir(cfg)
     frontend_deploy_dir = deploy_dir / "frontend"
     venv_python = deploy_dir / "venv" / "Scripts" / "python.exe"
     nginx_exe = Path(str(cfg.get("nginx_path", "")).strip())
@@ -515,16 +537,20 @@ def start_services_only(cfg: dict[str, object]) -> None:
         raise RuntimeError(f"未找到已构建的前端产物：{frontend_deploy_dir}，请先执行「一键部署」。")
     if not nginx_exe.is_file():
         raise RuntimeError(f"Nginx 路径无效：{nginx_exe}")
+    nginx_exe = nginx_exe.resolve()
+
+    port = int(cfg.get("port", 8080))
+    backend_port = int(cfg.get("backend_port", 8000))
+    if port == backend_port:
+        raise ValueError("网页端口和后端端口不能相同。")
+    env = build_backend_env(cfg, vault_dir)
+    verify_db_connection(venv_python, cfg)
 
     existing = read_runtime_state(runtime_dir)
     if existing and (is_pid_alive(existing.get("proxy_pid")) or is_pid_alive(existing.get("backend_pid"))):
         log("检测到已有运行中的服务，先自动停止旧实例...")
         stop_services(runtime_dir)
 
-    port = int(cfg.get("port", 8080))
-    backend_port = int(cfg.get("backend_port", 8000))
-    if port == backend_port:
-        raise ValueError("网页端口和后端端口不能相同。")
     if not check_port_free(port):
         raise RuntimeError(f"网页端口 {port} 已被其他程序占用，请换一个端口。")
     if not check_port_free(backend_port):
@@ -549,22 +575,14 @@ def start_services_only(cfg: dict[str, object]) -> None:
     )
     (runtime_dir / "nginx.conf").write_text(nginx_conf, encoding="utf-8")
 
-    env = build_backend_env(cfg, vault_dir)
-    # 启动后端与 Nginx 前先预检数据库连接，密码错误时立即提示而非干等 45 秒超时。
-    verify_db_connection(venv_python, cfg)
     run_streamed([str(nginx_exe), "-p", prefix, "-c", "nginx.conf", "-t"], runtime_dir, env, "校验 Nginx 配置")
 
     stop_file = runtime_dir / "stop-backend"
     if stop_file.exists():
         stop_file.unlink()
 
-    creationflags = 0
-    if os.name == "nt":
-        creationflags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-
-    out_log = open(runtime_dir / "backend.out.log", "ab")
-    err_log = open(runtime_dir / "backend.error.log", "ab")
-    try:
+    creationflags = NO_WINDOW | (subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+    with (runtime_dir / "backend.out.log").open("ab") as out_log, (runtime_dir / "backend.error.log").open("ab") as err_log:
         log(f"▶ 启动后端服务 (127.0.0.1:{backend_port}) ...")
         backend_proc = subprocess.Popen(
             [str(venv_python), str(DEPLOY_TEMPLATE_DIR / "local_backend.py"), str(backend_port), str(stop_file)],
@@ -575,39 +593,41 @@ def start_services_only(cfg: dict[str, object]) -> None:
             stderr=err_log,
             creationflags=creationflags,
         )
-    finally:
-        out_log.close()
-        err_log.close()
-
-    log(f"▶ 启动 Nginx (127.0.0.1:{port}) ...")
-    proxy_proc = subprocess.Popen(
-        [str(nginx_exe), "-p", prefix, "-c", "nginx.conf"],
-        cwd=str(runtime_dir),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        creationflags=creationflags,
-    )
 
     origin = f"http://127.0.0.1:{port}"
-    write_runtime_state(runtime_dir, {
-        "origin": origin,
-        "nginx_exe": str(nginx_exe),
-        "prefix": prefix,
-        "proxy_pid": proxy_proc.pid,
-        "backend_pid": backend_proc.pid,
-        "started_at": now_iso(),
-    })
+    proxy_proc = None
+    try:
+        log(f"▶ 启动 Nginx (127.0.0.1:{port}) ...")
+        proxy_proc = subprocess.Popen(
+            [str(nginx_exe), "-p", prefix, "-c", "nginx.conf"],
+            cwd=str(runtime_dir),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=creationflags,
+        )
+        write_runtime_state(runtime_dir, {
+            "origin": origin,
+            "nginx_exe": str(nginx_exe),
+            "prefix": prefix,
+            "proxy_pid": proxy_proc.pid,
+            "backend_pid": backend_proc.pid,
+            "started_at": now_iso(),
+        })
+    except OSError:
+        # 状态尚未保存，直接回收本次启动的进程，避免留下无法从面板管理的实例。
+        if proxy_proc is not None:
+            proxy_proc.terminate()
+        backend_proc.terminate()
+        raise
 
     log("▶ 等待服务就绪（探活 /health 和前端页面）...")
-    deadline = time.time() + 45
-    while time.time() < deadline:
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
         res = check_health(runtime_dir)
         if res.get("ok"):
-            with LOCK:
-                TASK_STATE["last_origin"] = origin
             log(f"🎉 {res['message']}")
-            return
+            return res
         if not is_pid_alive(backend_proc.pid) or not is_pid_alive(proxy_proc.pid):
             break
         time.sleep(0.5)
@@ -624,13 +644,14 @@ def start_services_only(cfg: dict[str, object]) -> None:
     raise RuntimeError(f"服务未能在 45 秒内就绪，请检查 {runtime_dir} 下的日志。")
 
 
-def full_deploy(cfg: dict[str, object]) -> None:
+def full_deploy(cfg: dict[str, object]) -> dict[str, object]:
+    """按 cfg 安装、构建、迁移与启动，返回健康结果；配置或部署步骤失败时抛出异常。"""
     python_path = Path(str(cfg.get("python_path", "")).strip())
     npm_path = Path(str(cfg.get("npm_path", "")).strip())
     nginx_path = Path(str(cfg.get("nginx_path", "")).strip())
-    deploy_dir = Path(str(cfg.get("deploy_dir", DEFAULT_DEPLOY_DIR))).resolve()
+    deploy_dir = Path(str(cfg.get("deploy_dir") or DEFAULT_DEPLOY_DIR)).resolve()
     vault_dir = Path(str(cfg.get("vault_dir") or (deploy_dir / "vault"))).resolve()
-    runtime_dir = Path(str(cfg.get("runtime_dir") or (deploy_dir / "runtime"))).resolve()
+    runtime_dir = get_runtime_dir(cfg)
     venv_dir = deploy_dir / "venv"
     venv_python = venv_dir / "Scripts" / "python.exe"
     frontend_deploy_dir = deploy_dir / "frontend"
@@ -641,6 +662,13 @@ def full_deploy(cfg: dict[str, object]) -> None:
         raise ValueError(f"npm 路径无效：{npm_path}")
     if not nginx_path.is_file():
         raise ValueError(f"Nginx 路径无效：{nginx_path}")
+    if any(deploy_dir.is_relative_to(PROJECT_ROOT / folder) for folder in ("Platform", "Demo")):
+        raise ValueError("部署目录请选用 Deploy 或其他部署专用目录，避开 Platform 和 Demo 源代码目录。")
+    if int(cfg.get("port", 8080)) == int(cfg.get("backend_port", 8000)):
+        raise ValueError("网页端口和后端端口不能相同。")
+    backend_env = build_backend_env(cfg, vault_dir)
+    if cfg.get("auto_init_db", True) and not cfg.get("pg_admin_password"):
+        raise ValueError("已勾选自动初始化数据库，请填写 PostgreSQL 管理员密码。")
 
     save_config(deploy_dir, cfg)
     log(f"部署目标目录：{deploy_dir}")
@@ -673,10 +701,9 @@ def full_deploy(cfg: dict[str, object]) -> None:
         init_postgres_db_with_venv(venv_python, cfg)
 
     # 3. 构建前端并部署到 Deploy/frontend
-    if not (FRONTEND_DIR / "node_modules").is_dir() or not skip_deps:
-        if not (FRONTEND_DIR / "node_modules").is_dir():
-            run_streamed([str(npm_path), "ci", "--prefix", str(FRONTEND_DIR)], PROJECT_ROOT, base_env, "安装前端依赖 (npm ci)")
-    run_streamed([str(npm_path), "--prefix", str(FRONTEND_DIR), "run", "build"], PROJECT_ROOT, base_env, "构建前端静态页面 (npm run build)")
+    if not (FRONTEND_DIR / "node_modules").is_dir():
+        run_streamed([str(npm_path.resolve()), "ci", "--prefix", str(FRONTEND_DIR)], PROJECT_ROOT, base_env, "安装前端依赖 (npm ci)")
+    run_streamed([str(npm_path.resolve()), "--prefix", str(FRONTEND_DIR), "run", "build"], PROJECT_ROOT, base_env, "构建前端静态页面 (npm run build)")
 
     dist_dir = FRONTEND_DIR / "dist"
     if not dist_dir.is_dir():
@@ -688,7 +715,6 @@ def full_deploy(cfg: dict[str, object]) -> None:
 
     # 4. 数据库迁移 (alembic upgrade head)
     vault_dir.mkdir(parents=True, exist_ok=True)
-    backend_env = build_backend_env(cfg, vault_dir)
     run_streamed(
         [str(venv_python), "-m", "alembic", "-c", str(BACKEND_DIR / "alembic.ini"), "upgrade", "head"],
         BACKEND_DIR,
@@ -711,145 +737,4 @@ def full_deploy(cfg: dict[str, object]) -> None:
         log("⏭ 未填写平台管理员密码，跳过初始化管理员步骤。")
 
     # 6. 启动 Nginx 和后端并探活
-    start_services_only(cfg)
-
-
-def launch_background(action: str, action_name: str, fn, *args) -> None:
-    with LOCK:
-        if TASK_STATE["running"]:
-            raise RuntimeError("已有任务正在执行，请等待当前任务完成。")
-        TASK_STATE.update({
-            "running": True,
-            "action": action,
-            "action_name": action_name,
-            "started_at": now_iso(),
-            "exit_code": None,
-            "lines": [f"[{datetime.now().strftime('%H:%M:%S')}] 开始执行：{action_name}"],
-        })
-
-    def worker() -> None:
-        code = 0
-        try:
-            fn(*args)
-        except Exception as exc:
-            code = 1
-            log(f"❌ 错误：{exc}")
-        finally:
-            with LOCK:
-                TASK_STATE["running"] = False
-                TASK_STATE["exit_code"] = code
-
-    threading.Thread(target=worker, daemon=True).start()
-
-
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, format: str, *args) -> None:
-        return
-
-    def send_json(self, payload: dict[str, object], status: int = 200) -> None:
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
-
-    def read_json(self) -> dict[str, object]:
-        length = int(self.headers.get("Content-Length", "0"))
-        if length <= 0:
-            return {}
-        return json.loads(self.rfile.read(length).decode("utf-8"))
-
-    def verify_token(self) -> bool:
-        return self.headers.get("X-Panel-Token") == PANEL_TOKEN
-
-    def do_GET(self) -> None:
-        path = urlsplit(self.path).path
-        if path == "/":
-            html = HTML_PATH.read_text(encoding="utf-8").replace("__PANEL_TOKEN__", PANEL_TOKEN)
-            raw = html.encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
-            return
-
-        if path == "/api/env":
-            saved = load_saved_config(DEFAULT_DEPLOY_DIR)
-            runtime_dir = Path(str(saved.get("runtime_dir") or (DEFAULT_DEPLOY_DIR / "runtime")))
-            health = check_health(runtime_dir)
-            self.send_json({
-                "project_root": str(PROJECT_ROOT),
-                "default_deploy_dir": str(DEFAULT_DEPLOY_DIR),
-                "python": detect_python313(),
-                "npm": detect_npm(),
-                "nginx": detect_nginx(),
-                "postgres": detect_postgres(
-                    str(saved.get("db_host", "127.0.0.1")),
-                    int(saved.get("db_port", 5432)),
-                ),
-                "saved_config": saved,
-                "health": health,
-            })
-            return
-
-        if path == "/api/status":
-            with LOCK:
-                snapshot = dict(TASK_STATE)
-                snapshot["lines"] = list(TASK_STATE["lines"])
-            self.send_json(snapshot)
-            return
-
-        self.send_json({"error": "Not Found"}, 404)
-
-    def do_POST(self) -> None:
-        if not self.verify_token():
-            self.send_json({"error": "无效的面板令牌，请刷新页面。"}, 403)
-            return
-        path = urlsplit(self.path).path
-        try:
-            body = self.read_json()
-        except Exception:
-            self.send_json({"error": "请求体 JSON 格式无效。"}, 400)
-            return
-
-        try:
-            if path == "/api/deploy":
-                launch_background("deploy", "一键部署并启动", full_deploy, body)
-                self.send_json({"ok": True})
-            elif path == "/api/start":
-                launch_background("start", "启动服务", start_services_only, body)
-                self.send_json({"ok": True})
-            elif path == "/api/stop":
-                deploy_dir = Path(str(body.get("deploy_dir", DEFAULT_DEPLOY_DIR))).resolve()
-                runtime_dir = Path(str(body.get("runtime_dir") or (deploy_dir / "runtime"))).resolve()
-                launch_background("stop", "停止服务", stop_services, runtime_dir)
-                self.send_json({"ok": True})
-            elif path == "/api/health":
-                deploy_dir = Path(str(body.get("deploy_dir", DEFAULT_DEPLOY_DIR))).resolve()
-                runtime_dir = Path(str(body.get("runtime_dir") or (deploy_dir / "runtime"))).resolve()
-                self.send_json(check_health(runtime_dir))
-            else:
-                self.send_json({"error": "未知接口"}, 404)
-        except Exception as exc:
-            self.send_json({"error": str(exc)}, 400)
-
-
-def main() -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    port = server.server_address[1]
-    url = f"http://127.0.0.1:{port}/"
-    print(f"StepModelCompare 一键部署面板已启动：{url}")
-    print("提示：按 Ctrl+C 可关闭此部署面板（不会影响已启动的业务服务）。")
-    webbrowser.open(url)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\n部署面板已关闭。")
-    finally:
-        server.server_close()
-
-
-if __name__ == "__main__":
-    main()
+    return start_services_only(cfg)

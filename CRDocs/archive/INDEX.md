@@ -18,3 +18,4 @@
 | 2026-12-03 | STEP-PLAT-012 | [台账与标签页交互调整](2026-12-03_STEP-PLAT-012_台账与标签页交互调整/INDEX.md) | `APPROVED`（第 1 轮） | 即时筛选、审核回执、30 条分页、标签页恢复、PLAT-012-P2-1 |
 | 2026-12-03 | STEP-PLAT-013 | [企业台账汇总与工作台交互](2026-12-03_STEP-PLAT-013_企业台账汇总与工作台交互/INDEX.md) | `APPROVED`（第 1 轮） | 企业范围汇总、四项指标、三维视口、首屏加载、PLAT-011-P2-2 核销 |
 | 2026-12-03 | STEP-PLAT-014 | [台账局部翻页与统计动效](2026-12-03_STEP-PLAT-014_台账局部翻页与统计动效/INDEX.md) | `APPROVED`（第 1 轮） | 台账翻页、玻璃顶栏、5 秒汇总、待审角标、数字滚动 |
+| 2026-12-03 | STEP-TOOLS-001 | [Windows 桌面部署面板](2026-12-03_STEP-TOOLS-001_Windows桌面部署面板/INDEX.md) | `APPROVED`（第 1 轮） | deploy.pyw、DeployActions.py、单实例、后台服务生命周期 |
