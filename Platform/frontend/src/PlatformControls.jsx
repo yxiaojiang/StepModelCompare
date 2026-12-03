@@ -20,15 +20,16 @@ export function AdministrationLoading() {
   </div>;
 }
 
-/** 以 token 读取 path 的游标分页并返回行、状态和导航操作。size 可指定支持 limit 的接口页长，401 调用 onExpired。 */
-export function usePage(path, token, onExpired, size = pageSize) {
+/** 以 token 读取 path 的游标分页并返回行、状态和导航操作。size 指定页长，retainRows 保留同一筛选的旧行直到请求结束。401 调用 onExpired。 */
+export function usePage(path, token, onExpired, size = pageSize, retainRows = false) {
   const [filters, setFilters] = useState({});
   const [history, setHistory] = useState(["0"]);
   const [revision, setRevision] = useState(0);
   const [snapshot, setSnapshot] = useState(null);
   const afterId = history.at(-1);
-  const current = snapshot?.filters === filters && snapshot.afterId === afterId && snapshot.revision === revision;
-  const rows = current ? snapshot.rows : [];
+  const sameQuery = snapshot?.path === path && snapshot.token === token && snapshot.filters === filters;
+  const current = sameQuery && snapshot.afterId === afterId && snapshot.revision === revision;
+  const rows = current || (retainRows && sameQuery) ? snapshot.rows : [];
   const [error, loading] = current ? [snapshot.error, false] : ["", true];
   const hasNext = current && snapshot.hasNext;
   const lookAhead = size < pageSize;
@@ -41,14 +42,14 @@ export function usePage(path, token, onExpired, size = pageSize) {
     platformRequest(path, token, { query, signal })
       .then((records) => {
         if (!signal.aborted) setSnapshot({
-          filters, afterId, revision, rows: lookAhead ? records.slice(0, size) : records, error: "",
+          path, token, filters, afterId, revision, rows: lookAhead ? records.slice(0, size) : records, error: "",
           hasNext: lookAhead ? records.length > size : records.length === size,
         });
       })
       .catch((failure) => {
         if (signal.aborted) return;
         if (failure.status === 401) onExpired();
-        setSnapshot({ filters, afterId, revision, rows: [], error: failure.message });
+        setSnapshot({ path, token, filters, afterId, revision, rows: [], error: failure.message });
       });
     return () => controller.abort();
   }, [path, token, filters, afterId, revision, onExpired, size, lookAhead]);
@@ -124,18 +125,36 @@ export function useEnterprises(token, onExpired, revision = 0) {
   return snapshot?.revision === revision ? snapshot : { rows: [], error: "", loading: true };
 }
 
-/** 渲染查询结果的错误、空状态或分页按钮。 */
-export function Pagination({ page }) {
+/** 渲染 page 的空状态、错误和分页。inlineLoading 将加载提示放在页码位置，避免改变分页区高度。 */
+export function Pagination({ page, inlineLoading = false }) {
   return <>
     {page.error && <p className="operation-error" role="alert">{page.error}</p>}
-    {page.loading && <p className="body-muted" role="status">正在加载…</p>}
+    {page.loading && !inlineLoading && <p className="body-muted" role="status">正在加载…</p>}
     {!page.error && !page.loading && page.rows.length === 0 && <p className="body-muted">暂无记录。</p>}
     <div className="platform-pager">
-      <button className="outline-button" type="button" onClick={page.back} disabled={page.number === 1}>上一页</button>
-      <span>第 {page.number} 页</span>
+      <button className="outline-button" type="button" onClick={page.back} disabled={page.number === 1 || page.loading}>上一页</button>
+      <span aria-live={inlineLoading ? "polite" : undefined}>{inlineLoading && page.loading ? "正在加载…" : `第 ${page.number} 页`}</span>
       <button className="outline-button" type="button" onClick={page.next} disabled={!page.hasNext}>下一页</button>
     </div>
   </>;
+}
+
+/** 显示格式化后的 value。animate 为真时仅对数值变化滚动，读屏只读取当前数字。 */
+export function RollingNumber({ value, animate = true }) {
+  const [change, setChange] = useState({ value, previous: null });
+  if (change.value !== value || (!animate && change.previous !== null)) {
+    setChange({ value, previous: animate ? change.value : null });
+  }
+  return <span className="rolling-number">
+    <span className="rolling-number-label">{value}</span>
+    <span key={change.value} className="rolling-number-track" data-roll={change.previous !== null} aria-hidden="true"
+      onAnimationEnd={() => setChange({ value: change.value, previous: null })}>
+      {change.previous !== null && <span className="rolling-number-previous" data-zero={change.previous === "0"}>
+        {change.previous}
+      </span>}
+      <span className="rolling-number-current" data-zero={change.value === "0"}>{change.value}</span>
+    </span>
+  </span>;
 }
 
 /** 使用管理端企业记录创建选择器，传入空选项名称和标准 select 属性。 */

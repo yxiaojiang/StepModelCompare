@@ -301,6 +301,7 @@ export function Workbench() {
           {id === "admin" && currentView === id && !adminReady && <AdministrationLoading />}
           {visitedViews.has(id) && (id === "ledger" ? <ModelLedger {...platformProps} />
             : id === "admin" ? <Administration {...platformProps} initialTab={session.adminTab} ready={adminReady} onReady={setAdminReady}
+              active={currentView === id}
               onTabChange={(adminTab) => setSession(saveTabSession({ ...session, adminTab }))} />
               : <BindEnterprise {...platformProps} onBound={() => signOut("企业已绑定，请重新登录以启用企业权限。")} />)}
         </div>)}

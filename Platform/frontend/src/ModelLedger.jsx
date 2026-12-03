@@ -1,9 +1,9 @@
 // 展示模型台账、批量上传和审核反馈。后台接口按角色独立实施数据范围校验。
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { platformRequest } from "./api.js";
 import { FileDrop } from "./FileDrop.jsx";
-import { dateLabel, EnterpriseSelect, Pagination, useAction, usePage, usePanelReady } from "./PlatformControls.jsx";
+import { dateLabel, EnterpriseSelect, Pagination, RollingNumber, useAction, usePage, usePanelReady } from "./PlatformControls.jsx";
 import { reviewPayload } from "./platform-forms.js";
 
 const statuses = {
@@ -18,28 +18,7 @@ const uploadReasons = {
 const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
 const ledgerPageSize = 30;
 
-function useLedgerSummary(admin, token, onExpired, enterpriseId, revision) {
-  const [snapshot, setSnapshot] = useState(null);
-  useEffect(() => {
-    if (!admin) return undefined;
-    const controller = new AbortController();
-    const { signal } = controller;
-    platformRequest("/admin/models/summary", token, { query: { enterprise_id: enterpriseId }, signal })
-      .then((data) => {
-        if (!signal.aborted) setSnapshot({ enterpriseId, revision, data });
-      })
-      .catch((failure) => {
-        if (signal.aborted) return;
-        if (failure.status === 401) onExpired();
-        else setSnapshot({ enterpriseId, revision, error: failure.message });
-      });
-    return () => controller.abort();
-  }, [admin, enterpriseId, onExpired, revision, token]);
-  const current = snapshot?.enterpriseId === enterpriseId && snapshot.revision === revision;
-  return current ? snapshot : { loading: admin };
-}
-
-function LedgerMetrics({ summary, scope, onRefresh }) {
+function LedgerMetrics({ summary, scope, onRefresh, animate }) {
   const { model_total: count, pending_total: pending, approved_total: approved, selection_total: selections } = summary.data ?? {};
   const total = Number(count) || 0;
   const metrics = [
@@ -54,7 +33,9 @@ function LedgerMetrics({ summary, scope, onRefresh }) {
       {metrics.map(({ label, value, caption, tone, ratio }) => <article key={label} className={`platform-card metric-card ${tone}`}>
         <div>
           <div className="metric-label">{label}</div>
-          <div className="metric-value">{value === undefined ? "—" : number.format(value)}</div>
+          <div className="metric-value">
+            {value === undefined ? "—" : <RollingNumber value={number.format(value)} animate={animate} />}
+          </div>
           <div className="metric-caption">{caption}</div>
         </div>
         {ratio === undefined
@@ -281,10 +262,12 @@ function ReviewBatch({ selected, token, onExpired, onReviewed, rows, pageReady, 
   </>;
 }
 
-/** 挂载企业或管理员台账。401 调用 onExpired，onReady 通知首屏请求已结束，onPendingCount 接收统计范围待审数。 */
-export function ModelLedger({ token, onExpired, admin = false, enterprises = [], onPendingCount, onReady }) {
-  const page = usePage(admin ? "/admin/models" : "/enterprise/models", token, onExpired, ledgerPageSize);
-  const [summaryRevision, setSummaryRevision] = useState(0);
+/** 挂载企业或管理员台账。401 调用 onExpired，首屏完成通知 onReady。管理页传入 summary，回调处理企业范围变化与手动刷新。 */
+export function ModelLedger({ token, onExpired, admin = false, enterprises = [], summary, animateSummary, onScopeChange, onSummaryRefresh, onReady }) {
+  const page = usePage(admin ? "/admin/models" : "/enterprise/models", token, onExpired, ledgerPageSize, true);
+  const [hasPaged, setHasPaged] = useState(false);
+  const table = useRef(null);
+  const shownPage = useRef(1);
   const [selected, setSelected] = useState(() => new Set());
   const [copyNotice, setCopyNotice] = useState(null);
   const pending = page.rows.filter((row) => row.status === "PENDING");
@@ -292,12 +275,16 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
   const enterpriseNames = new Map(enterprises.map((row) => [row.id, row.name]));
   const pageReady = !page.loading && !page.error;
   const enterpriseId = page.filters.enterprise_id || "";
-  const summary = useLedgerSummary(admin, token, onExpired, enterpriseId, summaryRevision);
-  const pendingCount = summary.data?.pending_total ?? null;
   const scope = enterpriseId ? (enterpriseNames.get(enterpriseId) ?? `企业 #${enterpriseId}`) : "全部企业";
+  const fixedTableHeight = hasPaged || page.hasNext;
 
-  usePanelReady(page.loading || summary.loading, onReady);
-  useEffect(() => { onPendingCount?.(pendingCount); }, [onPendingCount, pendingCount]);
+  usePanelReady(page.loading || summary?.loading, onReady);
+  useLayoutEffect(() => {
+    if (page.loading || shownPage.current === page.number) return;
+    // 翻页只将表格内部移到新页首行，保留浏览器窗口的滚动位置。
+    shownPage.current = page.number;
+    if (table.current) table.current.scrollTop = 0;
+  }, [page.loading, page.number]);
   useEffect(() => {
     if (!copyNotice?.copied) return undefined;
     const timer = setTimeout(() => setCopyNotice(null), 2400);
@@ -313,19 +300,23 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
     }
   }
 
-  function refreshSummary() {
-    setSummaryRevision((value) => value + 1);
-  }
-
   function refresh() {
     setSelected(new Set());
     page.refresh();
-    if (admin) refreshSummary();
+    onSummaryRefresh?.();
   }
 
   function applyFilters(filters) {
     setSelected(new Set());
+    setHasPaged(false);
     page.apply(filters);
+    onScopeChange?.(filters.enterprise_id || "");
+  }
+
+  function turnPage(direction) {
+    setSelected(new Set());
+    setHasPaged(true);
+    page[direction]();
   }
 
   function search(event) {
@@ -339,7 +330,7 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
   }
 
   return <div className="platform-stack">
-    {admin && <LedgerMetrics summary={summary} scope={scope} onRefresh={refreshSummary} />}
+    {admin && <LedgerMetrics summary={summary} scope={scope} onRefresh={onSummaryRefresh} animate={animateSummary} />}
     <UploadBatch admin={admin} enterprises={enterprises} token={token} onExpired={onExpired} onUploaded={refresh} />
     <section className="platform-card">
       <div className="platform-heading">
@@ -363,19 +354,19 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
       </form>
       {admin && <ReviewBatch selected={selected} token={token} onExpired={onExpired} onReviewed={refresh}
         rows={page.rows} pageReady={pageReady} disabled={page.loading} />}
-      {page.rows.length > 0 && <div className="platform-table-wrap ledger-table-wrap" tabIndex={0}
-        role="region" aria-labelledby="ledger-heading">
+      {(page.rows.length > 0 || fixedTableHeight) && <div className="platform-table-wrap ledger-table-wrap" tabIndex={0}
+        ref={table} data-paged={fixedTableHeight} aria-busy={page.loading} role="region" aria-labelledby="ledger-heading">
         <table className="platform-table" aria-label="模型台账">
           <thead><tr>
             {admin && <th><input type="checkbox" aria-label="选择本页全部待审模型" checked={allSelected}
-              disabled={pending.length === 0}
+              disabled={page.loading || pending.length === 0}
               onChange={(event) => setSelected(new Set(event.target.checked ? pending.map((row) => row.id) : []))} /></th>}
             <th>模型名称</th>{admin && <th>所属企业</th>}<th>状态</th><th>MD5</th><th>上传 / 入库日期</th>
             <th>上传人</th><th>特征摘要</th><th>选中次数</th><th>诊断</th>
           </tr></thead>
           <tbody>{page.rows.map((row) => <tr key={row.id} className={selected.has(row.id) ? "is-selected" : undefined}>
             {admin && <td>{row.status === "PENDING" && <input type="checkbox" aria-label={`选择模型 ${row.model_name} #${row.id}`}
-              checked={selected.has(row.id)} onChange={(event) => {
+              checked={selected.has(row.id)} disabled={page.loading} onChange={(event) => {
                 const next = new Set(selected);
                 if (event.target.checked) next.add(row.id);
                 else next.delete(row.id);
@@ -394,10 +385,10 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
           </tr>)}</tbody>
         </table>
       </div>}
-      <Pagination page={{
+      <Pagination inlineLoading page={{
         ...page,
-        next() { setSelected(new Set()); page.next(); },
-        back() { setSelected(new Set()); page.back(); },
+        next() { turnPage("next"); },
+        back() { turnPage("back"); },
       }} />
     </section>
     <div className="copy-toast" data-visible={Boolean(copyNotice)} data-manual={copyNotice?.copied === false} role="status">

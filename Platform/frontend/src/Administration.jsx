@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { platformRequest } from "./api.js";
 import { ModelLedger } from "./ModelLedger.jsx";
 import { GlassTabs } from "./GlassTabs.jsx";
-import { dateLabel, EnterpriseSelect, Pagination, useAction, useEnterprises, usePage,
+import { dateLabel, EnterpriseSelect, Pagination, RollingNumber, useAction, useEnterprises, usePage,
   usePanelReady } from "./PlatformControls.jsx";
 import { RegistrationSettings } from "./Registration.jsx";
 import { RulesPage } from "./RulesPage.jsx";
@@ -13,6 +13,49 @@ const tabs = [
   ["models", "模型与审核"], ["rules", "规则配置"], ["enterprises", "企业"], ["invites", "邀请码"],
   ["registration", "注册设置"], ["audit", "审计日志"],
 ].map(([id, label]) => ({ id, label }));
+
+const summaryIntervalMs = 5000;
+
+function useLedgerSummary(token, onExpired, enterpriseId, revision, active) {
+  const [snapshot, setSnapshot] = useState(null);
+  useEffect(() => {
+    if (!active) return undefined;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let pending = false;
+
+    async function load() {
+      if (pending || document.hidden) return;
+      pending = true;
+      try {
+        const data = await platformRequest("/admin/models/summary", token, { query: { enterprise_id: enterpriseId }, signal });
+        if (!signal.aborted) setSnapshot({ token, enterpriseId, data });
+      } catch (failure) {
+        if (signal.aborted) return;
+        if (failure.status === 401) onExpired();
+        else {
+          // 暂时无法更新时保留本企业上次成功结果，下一个周期继续查询。
+          const retryable = !failure.status || failure.status === 429 || failure.status >= 500;
+          setSnapshot((previous) => retryable && previous?.token === token && previous.enterpriseId === enterpriseId && previous.data
+            ? previous : { token, enterpriseId, error: failure.message });
+        }
+      } finally {
+        pending = false;
+      }
+    }
+
+    void load();
+    const timer = window.setInterval(load, summaryIntervalMs);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [active, enterpriseId, onExpired, revision, token]);
+  const current = snapshot?.token === token && snapshot?.enterpriseId === enterpriseId;
+  return current ? snapshot : { loading: active };
+}
 
 function Enterprises({ token, onExpired, onCreated, onReady }) {
   const page = usePage("/admin/enterprises", token, onExpired);
@@ -144,14 +187,17 @@ function AuditLogs({ token, onExpired, onReady }) {
   </section>;
 }
 
-/** 挂载管理后台，恢复 initialTab，回传子页切换并在首屏就绪时调用 onReady(true)。401 调用 onExpired。 */
-export function Administration({ token, onExpired, initialTab, onTabChange, ready, onReady }) {
+/** 挂载管理后台，恢复 initialTab，回传子页切换并在首屏就绪时调用 onReady(true)。active 控制统计轮询，401 调用 onExpired。 */
+export function Administration({ token, onExpired, initialTab, onTabChange, ready, onReady, active }) {
   const [tab, setTab] = useState(() => tabs.find(({ id }) => id === initialTab)?.id ?? tabs[0].id);
   const [visited, setVisited] = useState(() => new Set([tab]));
   const [revision, setRevision] = useState(0);
-  const [pendingCount, setPendingCount] = useState(null);
+  const [summaryScope, setSummaryScope] = useState("");
+  const [summaryRevision, setSummaryRevision] = useState(0);
   const [panelReady, setPanelReady] = useState(false);
   const enterprise = useEnterprises(token, onExpired, revision);
+  const summary = useLedgerSummary(token, onExpired, summaryScope, summaryRevision, active);
+  const pendingCount = summary.data?.pending_total ?? null;
   const markReady = useCallback(() => setPanelReady(true), []);
   // 首屏等待企业选项和活动子页共同返回，之后的筛选与翻页只更新各自区域。
   useEffect(() => {
@@ -159,9 +205,9 @@ export function Administration({ token, onExpired, initialTab, onTabChange, read
   }, [enterprise.loading, onReady, panelReady, ready]);
   const props = { token, onExpired, enterprises: enterprise.rows, onReady: ready ? undefined : markReady };
   const items = useMemo(() => tabs.map((item) => item.id === "models" && pendingCount !== null
-    ? { ...item, label: <>{item.label}<span className="tab-count" title="所属企业范围内待审核模型"
-      aria-label={`所属企业范围内 ${pendingCount} 件待审核`}>{pendingCount}</span></> }
-    : item), [pendingCount]);
+    ? { ...item, label: <>{item.label}<span className="tab-count" title="所属企业范围内待审核模型">
+      <RollingNumber value={String(pendingCount)} animate={active} /></span></> }
+    : item), [active, pendingCount]);
 
   function switchTab(next) {
     setTab(next);
@@ -170,7 +216,8 @@ export function Administration({ token, onExpired, initialTab, onTabChange, read
   }
 
   const panels = {
-    models: <ModelLedger admin {...props} onPendingCount={setPendingCount} />,
+    models: <ModelLedger admin {...props} summary={summary} animateSummary={active && tab === "models"} onScopeChange={setSummaryScope}
+      onSummaryRefresh={() => setSummaryRevision((value) => value + 1)} />,
     rules: <RulesPage {...props} />,
     enterprises: <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />,
     invites: <Invites {...props} />,
