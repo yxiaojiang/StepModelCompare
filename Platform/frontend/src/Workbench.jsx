@@ -1,9 +1,11 @@
 // 协调登录、单标签页会话持久化、上传、百分比进度轮询与三维对比工作台。
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AccountMenu } from "./AccountMenu.jsx";
 import { Administration, BindEnterprise } from "./Administration.jsx";
 import { clearTabSession, loadTabSession, login, pollJob, saveTabSession, selectModel, uploadStep } from "./api.js";
+import { FileDrop } from "./FileDrop.jsx";
+import { GlassTabs } from "./GlassTabs.jsx";
 import { ModelLedger } from "./ModelLedger.jsx";
 import { navigationFor } from "./platform-forms.js";
 import { RegistrationForm } from "./Registration.jsx";
@@ -87,14 +89,11 @@ function Upload({ file, run, signedIn, busy, onFile, onSubmit, onResume }) {
   return <section className="side-card" aria-labelledby="upload-title">
     <div className="section-heading"><h2 id="upload-title">提交查询件</h2></div>
     <form className="upload-form" onSubmit={onSubmit}>
-      <label className="file-drop">
-        <input type="file" accept=".stp,.step" disabled={busy} aria-label="选择 STEP 文件"
-          onChange={(event) => {
-            if (event.target.files.length) onFile(event.target.files[0]);
-            event.target.value = "";
-          }} />
-        <span className="file-action">选择 STEP 文件</span>
-        <span className="file-caption">{file ? "更换查询件" : "支持 .stp 与 .step"}</span>
+      <label>
+        <FileDrop disabled={busy} aria-label="选择 STEP 文件" onFiles={([first]) => onFile(first)}>
+          <span className="file-action">{file ? "更换查询件" : "拖拽或选择 STEP 文件"}</span>
+          <span className="file-caption">.stp / .step</span>
+        </FileDrop>
       </label>
       {file && <div className="file-chip"><span title={file.name}>{file.name}</span><span>{describeFile(file)}</span></div>}
       <button className="primary-button" type="submit" disabled={!file || busy}>
@@ -133,7 +132,8 @@ export function Workbench() {
   const activity = useRef(null);
   const busy = ["uploading", "QUEUED", "RUNNING"].includes(run.phase);
   const result = run.phase === "DONE" ? run.result : null;
-  const navigation = navigationFor(session?.role);
+  const role = session?.role;
+  const navigation = useMemo(() => navigationFor(role), [role]);
   const currentView = navigation.some((item) => item.id === view) ? view : "workbench";
 
   const signOut = useCallback((message) => {
@@ -241,20 +241,26 @@ export function Workbench() {
     }
   }
 
+  function switchView(next) {
+    setDetails(null);
+    setView(next);
+    setVisitedViews((prev) => prev.has(next) ? prev : new Set(prev).add(next));
+  }
+
   return <>
-    <header className="topbar">
-      <div className="topbar-inner">
-        <div className="brand"><div className="brand-mark" aria-hidden="true"><i /><i /><i /></div>
+    <div className="ambient-canvas" aria-hidden="true"><i /><i /><i /></div>
+    <div className="topbar-wrap">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5" />
+            </svg>
+          </span>
           <h1>STEP 模型相似度平台</h1>
         </div>
-        <nav className="platform-nav" aria-label="主导航">
-          {navigation.map((item) => <button key={item.id} type="button"
-            aria-current={currentView === item.id ? "page" : undefined} onClick={() => {
-              setDetails(null);
-              setView(item.id);
-              setVisitedViews((prev) => (prev.has(item.id) ? prev : new Set(prev).add(item.id)));
-            }}>{item.label}</button>)}
-        </nav>
+        <GlassTabs id="mode" label="主工作模式切换" items={navigation} value={currentView}
+          onSelect={switchView} variant="platform-nav" />
         <div className="session-actions">
           {session ? (
             <AccountMenu
@@ -266,11 +272,18 @@ export function Workbench() {
             <button type="button" className="header-button" onClick={() => setSigningIn(true)}>登录</button>
           )}
         </div>
-      </div>
-    </header>
+      </header>
+      {currentView === "workbench" && <div className="boundary" role="note">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" strokeLinecap="round" />
+        </svg>
+        <div><strong>工程边界提示：</strong>相似度分数仅用于检索、排序和差异辅助检查，不能单独等同于工程替代放行结论；最终采用须由工程负责人确认。</div>
+      </div>}
+    </div>
     <main className="page">
       {notice && <p className="session-notice" role="status">{notice}</p>}
-      <div className="layout tab-panel-stage" hidden={currentView !== "workbench"}>
+      <div className="layout tab-panel-stage" id="mode-panel-workbench" role="tabpanel"
+        aria-labelledby="mode-tab-workbench" hidden={currentView !== "workbench"}>
         <aside className="sidebar" aria-label="查询和结果">
           <Upload file={file} run={run} busy={busy} signedIn={Boolean(session)} onFile={setFile} onSubmit={begin}
             onResume={() => void compare(run.job, run.filename)} />
@@ -280,17 +293,13 @@ export function Workbench() {
         <Viewer token={session?.access_token} job={result?.job_id}
           fileName={run.filename} candidate={active} onExpired={expire} />
       </div>
-      {session && visitedViews.has("ledger") && navigation.some((item) => item.id === "ledger") && (
-        <div className="tab-panel-stage" hidden={currentView !== "ledger"}><ModelLedger {...platformProps} /></div>
-      )}
-      {session && visitedViews.has("admin") && navigation.some((item) => item.id === "admin") && (
-        <div className="tab-panel-stage" hidden={currentView !== "admin"}><Administration {...platformProps} /></div>
-      )}
-      {session && visitedViews.has("bind") && navigation.some((item) => item.id === "bind") && (
-        <div className="tab-panel-stage" hidden={currentView !== "bind"}>
-          <BindEnterprise {...platformProps} onBound={() => signOut("企业已绑定，请重新登录以启用企业权限。")} />
-        </div>
-      )}
+      {session && navigation.filter(({ id }) => id !== "workbench").map(({ id }) =>
+        <div key={id} className="tab-panel-stage" id={`mode-panel-${id}`} role="tabpanel"
+          aria-labelledby={`mode-tab-${id}`} hidden={currentView !== id}>
+          {visitedViews.has(id) && (id === "ledger" ? <ModelLedger {...platformProps} />
+            : id === "admin" ? <Administration {...platformProps} />
+              : <BindEnterprise {...platformProps} onBound={() => signOut("企业已绑定，请重新登录以启用企业权限。")} />)}
+        </div>)}
     </main>
     {signingIn && <SignIn onClose={() => setSigningIn(false)} onSession={(data) => {
       setSession(saveTabSession(data));

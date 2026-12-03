@@ -1,0 +1,229 @@
+/* 极光光场、玻璃材质、字体与各页面共用的控件。 */
+:root {
+  --sans: "SF Pro Display", "SF Pro Text", "SF Pro", "PingFang SC", "Inter", "Noto Sans SC",
+    -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ink: #14171f;
+  --secondary: #3f4758;
+  --muted: #647087;
+  --accent: #0071e3;
+  --accent-dark: #0055b3;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(0, 113, 227, 0.12);
+  --focus-ring: rgba(0, 113, 227, 0.5);
+  --surface: rgba(255, 255, 255, 0.58);
+  --surface-subtle: rgba(255, 255, 255, 0.68);
+  --surface-hover: rgba(255, 255, 255, 0.9);
+  --surface-active: rgba(0, 113, 227, 0.10);
+  --menu-surface: rgba(255, 255, 255, 0.82);
+  --outline: rgba(15, 23, 42, 0.09);
+  --outline-strong: rgba(15, 23, 42, 0.15);
+  --glass-border: rgba(255, 255, 255, 0.84);
+  --glass-shadow: 0 18px 46px -14px rgba(31, 45, 86, 0.15), 0 3px 10px rgba(15, 23, 42, 0.05),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+  --menu-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.22), 0 4px 14px rgba(15, 23, 42, 0.08),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+  --control-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), inset 0 1px 0 #fff;
+  --shadow-sm: var(--control-shadow);
+  --success-bg: rgba(16, 185, 129, 0.14);
+  --success-ink: #047857;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+  --warn-ink: #9a4707;
+  --error-bg: rgba(239, 68, 68, 0.14);
+  --error-ink: #b91c1c;
+  --notice-bg: rgba(0, 113, 227, 0.10);
+  --notice-ink: #0055b3;
+  --radius-card: 28px;
+  --radius-control: 14px;
+  --radius-sm: 10px;
+  --pill: 999px;
+  --control-height: 46px;
+  --canvas-width: 1500px;
+  --page-gutter: 32px;
+  --page-gap: 26px;
+  --spring: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --smooth: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html {
+  color-scheme: light;
+  font-size: 16px;
+  scroll-padding-top: 192px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+body {
+  margin: 0;
+  min-width: 280px;
+  min-height: 100vh;
+  background: #e9eff8;
+  color: var(--ink);
+  font: 1rem / 1.55 var(--sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  letter-spacing: 0.005em;
+}
+#root { isolation: isolate; }
+.ambient-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(145deg, #edf3ff, #f3effe 48%, #e5f6f3);
+}
+.ambient-canvas i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(84px);
+  opacity: 0.75;
+  animation: aurora-drift 20s ease-in-out infinite alternate;
+}
+.ambient-canvas i:nth-child(1) {
+  width: 620px; height: 620px; top: -210px; left: -120px;
+  background: radial-gradient(circle, #93c5fd, #60a5fa 60%, transparent);
+}
+.ambient-canvas i:nth-child(2) {
+  width: 560px; height: 560px; top: -150px; right: -90px;
+  background: radial-gradient(circle, #c4b5fd, #a78bfa 55%, transparent);
+  animation-delay: -6s;
+}
+.ambient-canvas i:nth-child(3) {
+  width: 520px; height: 520px; bottom: -180px; left: 32%;
+  background: radial-gradient(circle, #6ee7b7, #5eead4 55%, transparent);
+  animation-delay: -11s;
+}
+@keyframes aurora-drift {
+  from { transform: translate(-24px, -16px) scale(0.98); }
+  to { transform: translate(42px, 36px) scale(1.13); }
+}
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+button, input, select { font: inherit; }
+code, pre { font-family: var(--mono); }
+h1, h2, ul, p { margin: 0; }
+h2 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+button { cursor: pointer; transition: background-color .2s, color .2s, border-color .2s, box-shadow .22s, transform .22s var(--spring); }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+input[type="checkbox"] { inline-size: 18px; block-size: 18px; accent-color: var(--accent); }
+
+:is(.platform-card, .side-card, .viewer-panel) {
+  position: relative;
+  min-width: 0;
+  background: var(--surface);
+  backdrop-filter: blur(28px) saturate(210%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-shadow);
+}
+:is(.platform-card, .side-card, .viewer-panel)::before {
+  content: "";
+  position: absolute;
+  inset: 0 8% auto;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.98), transparent);
+  pointer-events: none;
+}
+
+:is(.primary-button, .outline-button, .header-button) {
+  min-height: var(--control-height);
+  padding: 0 22px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--pill);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--control-shadow);
+}
+:is(.primary-button, .outline-button, .header-button):hover:enabled { transform: translateY(-1.5px); }
+:is(.primary-button, .outline-button, .header-button):active:enabled { transform: scale(0.97); }
+:is(.outline-button, .header-button):hover:enabled { background: #fff; }
+.primary-button {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, #2b95ff, #0071e3 55%, #005bc4);
+  color: var(--accent-ink);
+  box-shadow: 0 10px 26px -6px rgba(0, 113, 227, 0.52), inset 0 1.5px 0 rgba(255, 255, 255, 0.58);
+}
+.primary-button:hover:enabled {
+  background: linear-gradient(180deg, #3da0ff, #0a7bf0 55%, #0062d4);
+  box-shadow: 0 12px 30px -4px rgba(0, 113, 227, 0.6), inset 0 1.5px 0 rgba(255, 255, 255, 0.7);
+}
+:is(.primary-button, .outline-button):disabled { opacity: 0.46; }
+
+:is(.signin-form, .platform-form) :is(input:not([type="checkbox"], [type="file"]), select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 16px;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  border-radius: var(--radius-control);
+  background-color: rgba(255, 255, 255, 0.76);
+  color: var(--ink);
+  font-size: 15px;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+:is(.signin-form, .platform-form) :is(input:not([type="checkbox"], [type="file"]), select):hover { background-color: #fff; }
+:is(.signin-form, .platform-form) :is(input:not([type="checkbox"], [type="file"]), select):focus {
+  outline: none;
+  background-color: #fff;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.16);
+}
+select { cursor: pointer; }
+/* 支持自定义原生选择器时同步美化选项面板。旧浏览器继续提供系统下拉菜单。 */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; justify-content: space-between; }
+  select::picker-icon { color: var(--muted); }
+  select::picker(select) {
+    padding: 6px;
+    border-radius: 18px;
+    border: 1px solid var(--glass-border);
+    background: var(--menu-surface);
+    backdrop-filter: blur(28px) saturate(220%);
+    box-shadow: var(--menu-shadow);
+  }
+  select option { padding: 10px 14px; border-radius: 11px; font: 500 14.5px / 1.5 var(--sans); }
+  select option:is(:hover, :focus, :checked) { background: var(--accent-soft); color: var(--accent-dark); }
+}
+
+.file-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 18px;
+  border: 1.5px dashed rgba(0, 113, 227, 0.4);
+  border-radius: var(--radius-control);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(0, 113, 227, 0.06));
+  transition: background-color .2s, border-color .2s, box-shadow .2s;
+}
+.file-drop:is(:hover, [data-dragging="true"]) { border-color: var(--accent); background-color: #fff; }
+.file-drop[data-dragging="true"] { box-shadow: 0 0 0 4px var(--accent-soft); }
+.file-drop:focus-within { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.file-drop:has(input:disabled) { opacity: 0.6; }
+.file-drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file-drop input:disabled { cursor: not-allowed; }
+.file-action { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent-dark); font-size: 14px; font-weight: 600; }
+.file-caption { flex: none; color: var(--muted); font-size: 13px; }
+
+@supports not (backdrop-filter: blur(1px)) {
+  :root { --surface: rgba(255, 255, 255, 0.85); --menu-surface: rgba(255, 255, 255, 0.96); }
+}
+@media (max-width: 760px) {
+  :root { --page-gutter: 16px; --page-gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

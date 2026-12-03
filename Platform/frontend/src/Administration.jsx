@@ -1,8 +1,9 @@
 // 组合系统管理子页面，管理企业、邀请码和审计记录。邀请码明文仅从表单发送。
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 
 import { platformRequest } from "./api.js";
 import { ModelLedger } from "./ModelLedger.jsx";
+import { GlassTabs } from "./GlassTabs.jsx";
 import { dateLabel, EnterpriseSelect, Pagination, useAction, useEnterprises, usePage } from "./PlatformControls.jsx";
 import { RegistrationSettings } from "./Registration.jsx";
 import { RulesPage } from "./RulesPage.jsx";
@@ -10,7 +11,7 @@ import { RulesPage } from "./RulesPage.jsx";
 const tabs = [
   ["models", "模型与审核"], ["rules", "规则配置"], ["enterprises", "企业"], ["invites", "邀请码"],
   ["registration", "注册设置"], ["audit", "审计日志"],
-];
+].map(([id, label]) => ({ id, label }));
 
 function Enterprises({ token, onExpired, onCreated }) {
   const page = usePage("/admin/enterprises", token, onExpired);
@@ -144,30 +145,38 @@ export function Administration({ token, onExpired }) {
   const [tab, setTab] = useState("models");
   const [visited, setVisited] = useState(() => new Set(["models"]));
   const [revision, setRevision] = useState(0);
+  const [pendingCount, setPendingCount] = useState(null);
   const enterprise = useEnterprises(token, onExpired, revision);
   const props = { token, onExpired, enterprises: enterprise.rows };
+  const items = useMemo(() => tabs.map((item) => item.id === "models" && pendingCount !== null
+    ? { ...item, label: <>{item.label}<span className="tab-count" title="当前页待审核模型"
+      aria-label={`当前页 ${pendingCount} 件待审核`}>{pendingCount}</span></> }
+    : item), [pendingCount]);
 
   function switchTab(next) {
     setTab(next);
     setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
   }
 
+  const panels = {
+    models: <ModelLedger admin {...props} onPendingCount={setPendingCount} />,
+    rules: <RulesPage {...props} />,
+    enterprises: <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />,
+    invites: <Invites {...props} />,
+    registration: <RegistrationSettings token={token} onExpired={onExpired} />,
+    audit: <AuditLogs {...props} />,
+  };
+
   return <div className="platform-stack">
-    <nav className="admin-tabs" aria-label="管理后台导航">
-      {tabs.map(([key, label]) => <button key={key} type="button" aria-current={tab === key ? "page" : undefined}
-        onClick={() => switchTab(key)}>{label}</button>)}
-    </nav>
+    <div className="admin-nav-row">
+      <GlassTabs id="admin" label="管理后台模块" items={items} value={tab} onSelect={switchTab} variant="admin-tabs" />
+      <span className="context-pill">多企业隔离</span>
+    </div>
     {enterprise.error && <p className="operation-error" role="alert">企业选项加载失败。{enterprise.error}</p>}
-    {visited.has("models") && <div className="tab-panel-stage" hidden={tab !== "models"}><ModelLedger admin {...props} /></div>}
-    {visited.has("rules") && <div className="tab-panel-stage" hidden={tab !== "rules"}><RulesPage {...props} /></div>}
-    {visited.has("enterprises") && <div className="tab-panel-stage" hidden={tab !== "enterprises"}>
-      <Enterprises {...props} onCreated={() => setRevision((value) => value + 1)} />
-    </div>}
-    {visited.has("invites") && <div className="tab-panel-stage" hidden={tab !== "invites"}><Invites {...props} /></div>}
-    {visited.has("registration") && <div className="tab-panel-stage" hidden={tab !== "registration"}>
-      <RegistrationSettings token={token} onExpired={onExpired} />
-    </div>}
-    {visited.has("audit") && <div className="tab-panel-stage" hidden={tab !== "audit"}><AuditLogs {...props} /></div>}
+    {tabs.map(({ id }) => <div key={id} id={`admin-panel-${id}`} className="tab-panel-stage"
+      role="tabpanel" aria-labelledby={`admin-tab-${id}`} hidden={tab !== id}>
+      {visited.has(id) && panels[id]}
+    </div>)}
   </div>;
 }
 

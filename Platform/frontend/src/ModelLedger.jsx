@@ -1,7 +1,8 @@
 // 展示模型台账、批量上传和审核反馈。后台接口按角色独立实施数据范围校验。
-import React, { useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 
 import { platformRequest } from "./api.js";
+import { FileDrop } from "./FileDrop.jsx";
 import { dateLabel, EnterpriseSelect, Pagination, useAction, usePage } from "./PlatformControls.jsx";
 import { reviewPayload } from "./platform-forms.js";
 
@@ -14,9 +15,96 @@ const uploadReasons = {
   INVALID_EXTENSION_OR_HEADER: "扩展名或 STEP 文件头无效",
   FILE_TOO_LARGE: "文件超过大小上限",
 };
+const number = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+
+function LedgerMetrics({ rows, ready, pendingCount }) {
+  const count = rows.length;
+  const approved = rows.filter((row) => row.status === "APPROVED").length;
+  const selections = rows.reduce((sum, row) => sum + row.selected_count, 0);
+  const metrics = [
+    { label: "模型台账", value: count, caption: "当前页模型总量", tone: "blue", ratio: count ? 1 : 0 },
+    { label: "待人工审核", value: pendingCount, caption: "当前页待审核模型", tone: "amber", ratio: pendingCount / count },
+    { label: "已入库可检索", value: approved, caption: "当前页已入库模型", tone: "green", ratio: approved / count },
+    { label: "历史选中次数", value: selections, caption: "当前页模型选中次数合计", tone: "purple" },
+  ];
+  return <section className="ledger-metrics" aria-label="当前页模型指标">
+    {metrics.map(({ label, value, caption, tone, ratio }) => <article key={label} className={`platform-card metric-card ${tone}`}>
+      <div>
+        <div className="metric-label">{label}</div>
+        <div className="metric-value">{ready ? number.format(value) : "—"}</div>
+        <div className="metric-caption">{caption}</div>
+      </div>
+      {ratio === undefined
+        ? <span className="metric-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+            <path d="M6 17v-4m6 4V7m6 10v-7" strokeLinecap="round" />
+          </svg>
+        </span>
+        : <span className="metric-icon" aria-hidden="true">
+          <svg width="42" height="42" viewBox="0 0 42 42" fill="none" strokeWidth="4">
+            <circle cx="21" cy="21" r="16" stroke="currentColor" opacity=".18" />
+            <circle cx="21" cy="21" r="16" stroke="currentColor" pathLength="100"
+              strokeDasharray={`${ready && count ? ratio * 100 : 0} 100`} transform="rotate(-90 21 21)" />
+          </svg>
+        </span>}
+    </article>)}
+  </section>;
+}
+
+function FeatureSummary({ payload }) {
+  const id = useId();
+  const version = payload.feature_version ?? "查看特征";
+  const dimensions = payload.d6_obb?.dims_sorted_mm;
+  const pmi = payload.d3_pmi;
+  const facts = [
+    ["包围盒", Array.isArray(dimensions) && dimensions.length === 3 && dimensions.every(Number.isFinite)
+      ? dimensions.map((value) => number.format(value)).join(" × ") + " mm" : "—"],
+    ["原始面数", payload.topology?.raw_face_count ?? "—"],
+    ["语义 PMI", pmi?.has_pmi ? `${pmi.pmi_count ?? "有"}` : pmi?.has_pmi === false ? "无 PMI" : "—"],
+  ];
+  const content = <>
+    <dl>{facts.map(([label, value]) => <React.Fragment key={label}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}</dl>
+    <details className="feature-raw">
+      <summary>完整特征数据</summary>
+      <pre tabIndex={0}>{JSON.stringify(payload, null, 2)}</pre>
+    </details>
+  </>;
+  // 支持锚定的浏览器将摘要提升至顶层，避免被台账滚动容器裁切。
+  if (typeof HTMLElement.prototype.showPopover === "function" && CSS.supports("position-area", "block-end")) {
+    return <>
+      <button type="button" className="feature-trigger" popoverTarget={id}>{version}</button>
+      <div id={id} className="feature-pop" popover="auto" role="group" aria-label="模型特征摘要">{content}</div>
+    </>;
+  }
+  return <details className="feature-detail"><summary className="feature-trigger">{version}</summary>
+    <div className="feature-pop">{content}</div>
+  </details>;
+}
+
+async function copyMd5(hash) {
+  try {
+    await navigator.clipboard.writeText(hash);
+  } catch {
+    // 内网 HTTP 上 Clipboard API 可能不可用，借助临时文本域保留复制操作。
+    const previousFocus = document.activeElement;
+    const field = document.createElement("textarea");
+    field.className = "clipboard-buffer";
+    field.value = hash;
+    field.readOnly = true;
+    document.body.append(field);
+    try {
+      field.select();
+      if (!document.execCommand("copy")) throw new Error("浏览器未允许复制");
+    } finally {
+      field.remove();
+      previousFocus?.focus({ preventScroll: true });
+    }
+  }
+}
 
 function UploadBatch({ admin, enterprises, token, onExpired, onUploaded }) {
   const [result, setResult] = useState(null);
+  const [files, setFiles] = useState([]);
   const upload = useAction(onExpired);
 
   function submit(event) {
@@ -36,11 +124,22 @@ function UploadBatch({ admin, enterprises, token, onExpired, onUploaded }) {
   }
 
   return <section className="platform-card">
-    <h2>{admin ? "管理员直传" : "企业批量上传"}</h2>
-    <form className="platform-form platform-form-inline" onSubmit={submit}>
+    <div className="platform-heading">
+      <div>
+        <h2>{admin ? "管理员直传" : "企业批量上传"}</h2>
+        <p className="card-description">{admin ? "批量导入 STEP 模型，自动进入索引。" : "批量导入 STEP 模型并提交人工审核。"}</p>
+      </div>
+    </div>
+    <form className={`platform-form ledger-upload ${admin ? "with-enterprise" : ""}`} onSubmit={submit} onReset={() => setFiles([])}>
       {admin && <label>入库企业<EnterpriseSelect name="enterprise_id" required
         enterprises={enterprises.filter((row) => row.status === "ACTIVE")} emptyLabel="选择企业" /></label>}
-      <label>STEP 文件<input name="files[]" type="file" accept=".stp,.step" multiple required /></label>
+      <label>STEP 文件
+        <FileDrop name="files[]" multiple required onFiles={setFiles} aria-label="STEP 文件">
+          <span className="file-action" title={files[0]?.name}>{files.length
+            ? `已选 ${files.length} 件（${files[0].name}）` : "拖拽 .stp / .step 到此处，或点击浏览文件"}</span>
+          <span className="file-caption" aria-hidden="true">可多选</span>
+        </FileDrop>
+      </label>
       <button type="submit" className="primary-button" disabled={upload.busy}>
         {upload.busy ? "正在上传…" : admin ? "上传并进入索引" : "上传并提交审核"}
       </button>
@@ -85,13 +184,14 @@ function ReviewBatch({ selected, token, onExpired, onReviewed, disabled }) {
 
   return <>
     <form className="platform-form platform-form-inline review-form" onSubmit={submit}>
-      <label>审核决定<select value={action} onChange={(event) => setAction(event.target.value)}>
+      <p className="review-selection" aria-live="polite">{selected.size ? `已选 ${selected.size} 件待审核模型` : "当前未勾选待审核模型"}</p>
+      <select aria-label="审核决定" value={action} onChange={(event) => setAction(event.target.value)}>
         <option value="approve">通过并进入索引</option>
         <option value="reject">驳回</option>
-      </select></label>
+      </select>
       {action === "approve"
         ? <label className="platform-check"><input name="public_demo" type="checkbox" /> 设为公开演示模型</label>
-        : <label>驳回原因<input name="reason" maxLength={512} required /></label>}
+        : <input aria-label="驳回原因" name="reason" placeholder="输入驳回原因…" maxLength={512} required />}
       <button className="primary-button" type="submit" disabled={review.busy || disabled || selected.size === 0}>
         {review.busy ? "正在审核…" : `提交审核（${selected.size} 件）`}
       </button>
@@ -107,13 +207,32 @@ function ReviewBatch({ selected, token, onExpired, onReviewed, disabled }) {
   </>;
 }
 
-/** 挂载企业或管理员台账。仅管理员界面提供跨企业筛选、直传和审核。 */
-export function ModelLedger({ token, onExpired, admin = false, enterprises = [] }) {
+/** 挂载企业或管理员台账，以 token 请求数据，401 调用 onExpired。onPendingCount 接收当前页待审数量。 */
+export function ModelLedger({ token, onExpired, admin = false, enterprises = [], onPendingCount }) {
   const page = usePage(admin ? "/admin/models" : "/enterprise/models", token, onExpired);
   const [selected, setSelected] = useState(() => new Set());
+  const [copyNotice, setCopyNotice] = useState(null);
   const pending = page.rows.filter((row) => row.status === "PENDING");
   const allSelected = pending.length > 0 && pending.every((row) => selected.has(row.id));
   const enterpriseNames = new Map(enterprises.map((row) => [row.id, row.name]));
+  const pageReady = !page.loading && !page.error;
+  const pendingCount = pending.length;
+
+  useEffect(() => { onPendingCount?.(pageReady ? pendingCount : null); }, [onPendingCount, pageReady, pendingCount]);
+  useEffect(() => {
+    if (!copyNotice?.copied) return undefined;
+    const timer = setTimeout(() => setCopyNotice(null), 2400);
+    return () => clearTimeout(timer);
+  }, [copyNotice]);
+
+  async function copy(hash) {
+    try {
+      await copyMd5(hash);
+      setCopyNotice({ copied: true });
+    } catch {
+      setCopyNotice({ copied: false, hash });
+    }
+  }
 
   function refresh() {
     setSelected(new Set());
@@ -127,25 +246,30 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [] 
   }
 
   return <div className="platform-stack">
+    {admin && <LedgerMetrics rows={page.rows} ready={pageReady} pendingCount={pendingCount} />}
     <UploadBatch admin={admin} enterprises={enterprises} token={token} onExpired={onExpired} onUploaded={refresh} />
     <section className="platform-card">
       <div className="platform-heading">
-        <h2>{admin ? "模型台账与审核" : "企业模型台账"}</h2>
+        <div>
+          <h2 id="ledger-heading">{admin ? "模型台账与审核" : "企业模型台账"}</h2>
+          <p className="card-description">{admin ? "勾选待审核模型可批量通过或驳回。点击 MD5 复制完整哈希。" : "点击 MD5 复制完整哈希。"}</p>
+        </div>
         <button type="button" className="outline-button" onClick={refresh}>刷新台账</button>
       </div>
-      <form className="platform-form platform-form-inline" onSubmit={search}>
+      <form className={`platform-form ledger-filters ${admin ? "with-enterprise" : ""}`} onSubmit={search}>
         <label>状态<select name="status">
           <option value="">全部状态</option>
           {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         {admin && <label>所属企业<EnterpriseSelect name="enterprise_id" enterprises={enterprises} emptyLabel="全部企业" /></label>}
-        <label>模型名称<input name="name" maxLength={255} /></label>
-        <label>MD5<input name="md5" pattern="[a-fA-F0-9]{32}" maxLength={32} /></label>
-        <label>上传人编号<input name="uploader_id" inputMode="numeric" pattern="[1-9][0-9]{0,18}" /></label>
+        <label>模型名称<input name="name" placeholder="如 PLATE-001" maxLength={255} /></label>
+        <label>MD5<input name="md5" placeholder="完整 MD5" pattern="[a-fA-F0-9]{32}" maxLength={32} /></label>
+        <label>上传人编号<input name="uploader_id" placeholder="数字编号" inputMode="numeric" pattern="[1-9][0-9]{0,18}" /></label>
         <button className="outline-button" type="submit">筛选</button>
       </form>
       {admin && <ReviewBatch selected={selected} token={token} onExpired={onExpired} onReviewed={refresh} disabled={page.loading} />}
-      {page.rows.length > 0 && <div className="platform-table-wrap">
+      {page.rows.length > 0 && <div className="platform-table-wrap ledger-table-wrap" tabIndex={0}
+        role="region" aria-labelledby="ledger-heading">
         <table className="platform-table" aria-label="模型台账">
           <thead><tr>
             {admin && <th><input type="checkbox" aria-label="选择本页全部待审模型" checked={allSelected}
@@ -154,7 +278,7 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [] 
             <th>模型名称</th>{admin && <th>所属企业</th>}<th>状态</th><th>MD5</th><th>上传 / 入库日期</th>
             <th>上传人</th><th>特征摘要</th><th>选中次数</th><th>诊断</th>
           </tr></thead>
-          <tbody>{page.rows.map((row) => <tr key={row.id}>
+          <tbody>{page.rows.map((row) => <tr key={row.id} className={selected.has(row.id) ? "is-selected" : undefined}>
             {admin && <td>{row.status === "PENDING" && <input type="checkbox" aria-label={`选择模型 ${row.model_name} #${row.id}`}
               checked={selected.has(row.id)} onChange={(event) => {
                 const next = new Set(selected);
@@ -166,13 +290,11 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [] 
             {admin && <td>{enterpriseNames.get(row.enterprise_id) ?? row.enterprise_id ?? "—"}</td>}
             <td><span className={`model-status ${row.status.toLowerCase()}`}>{statuses[row.status]}</span>
               {row.is_public_demo && <small>公开演示</small>}</td>
-            <td><code>{row.md5}</code></td>
+            <td><button type="button" className="md5-button" title={row.md5} aria-label={`复制 MD5：${row.md5}`}
+              onClick={() => void copy(row.md5)}>{row.md5.slice(0, 14)}…{row.md5.slice(-5)}</button></td>
             <td>{dateLabel(row.uploaded_at)}{row.approved_at && <small>入库 {dateLabel(row.approved_at)}</small>}</td>
             <td>{row.uploader_name}<small>#{row.uploader_id}</small></td>
-            <td>{row.feature_payload ? <details className="feature-detail">
-              <summary>{row.feature_payload.feature_version ?? "查看特征"}</summary>
-              <pre>{JSON.stringify(row.feature_payload, null, 2)}</pre>
-            </details> : "—"}</td>
+            <td>{row.feature_payload ? <FeatureSummary payload={row.feature_payload} /> : "—"}</td>
             <td>{row.selected_count}</td><td>{row.reject_or_error_reason ?? "—"}</td>
           </tr>)}</tbody>
         </table>
@@ -183,5 +305,9 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [] 
         back() { setSelected(new Set()); page.back(); },
       }} />
     </section>
+    <div className="copy-toast" data-visible={Boolean(copyNotice)} data-manual={copyNotice?.copied === false} role="status">
+      {copyNotice?.copied ? "已复制完整 MD5" : copyNotice?.hash && <>请手动复制 MD5 <code>{copyNotice.hash}</code>
+        <button type="button" aria-label="关闭复制提示" onClick={() => setCopyNotice(null)}>×</button></>}
+    </div>
   </div>;
 }

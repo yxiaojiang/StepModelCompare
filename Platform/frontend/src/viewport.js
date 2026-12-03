@@ -4,8 +4,9 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const teal = 0x5bd8e1;
-const amber = 0xffab5d;
+// 浅色视口用深色模型区分查询件与候选件，半透明叠加时也保留轮廓。
+const teal = 0x007d8b;
+const amber = 0xb2550c;
 
 function tint(model, color, ghost) {
   model.traverse((object) => {

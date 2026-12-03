@@ -1,5 +1,5 @@
-// Google 风格账号头像菜单与 12 套本地矢量插画预设头像，按用户名独立持久化选择。
-import React, { useEffect, useRef, useState } from "react";
+/** 液态玻璃账户菜单与本地预设头像。头像按标签页账号存于浏览器，账户操作由上层处理。 */
+import React, { useEffect, useId, useRef, useState } from "react";
 
 const AVATAR_PREFIX = "step_platform_avatar_v1:";
 
@@ -233,12 +233,22 @@ function AvatarVisual({ avatarId, className }) {
   return <span className={className}>{preset.render()}</span>;
 }
 
-/** 渲染右上角圆形头像按钮与 Google 风格悬浮账号菜单（含预设头像选择与退出登录）。 */
+/** 使用 username 和 roleLabel 展示账号菜单；退出时调用 onSignOut，存储异常回退至默认头像。 */
 export function AccountMenu({ username, roleLabel, onSignOut }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [avatarId, setAvatarId] = useState(() => loadAvatarId(username));
   const container = useRef(null);
+  const trigger = useRef(null);
+  const actions = useRef(null);
+  const picker = useRef(null);
+  const menuId = useId();
+
+  function dismiss(restoreFocus = false) {
+    setOpen(false);
+    setPicking(false);
+    if (restoreFocus) trigger.current?.focus();
+  }
 
   useEffect(() => {
     setAvatarId(loadAvatarId(username));
@@ -246,17 +256,19 @@ export function AccountMenu({ username, roleLabel, onSignOut }) {
   }, [username]);
 
   useEffect(() => {
+    if (picking) picker.current?.querySelector('[aria-pressed="true"]')?.focus();
+  }, [picking]);
+
+  useEffect(() => {
     if (!open) return undefined;
+    actions.current?.querySelector("button")?.focus();
     function onPointerDown(event) {
-      if (container.current && !container.current.contains(event.target)) {
-        setOpen(false);
-        setPicking(false);
-      }
+      if (!container.current?.contains(event.target)) dismiss();
     }
     function onKeyDown(event) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setPicking(false);
+      if (event.key === "Escape" && container.current?.contains(event.target)) {
+        event.preventDefault();
+        dismiss(true);
       }
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -281,34 +293,44 @@ export function AccountMenu({ username, roleLabel, onSignOut }) {
   const displayName = username || "已登录账号";
 
   return (
-    <div className="account-menu" ref={container}>
+    <div className="account-menu" ref={container} onBlur={(event) => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) dismiss();
+    }}>
       <button
+        ref={trigger}
         type="button"
         className="avatar-trigger"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-label={`账号菜单：${displayName}（${roleLabel}）`}
         title={`${displayName} · ${roleLabel}`}
         onClick={() => {
           setOpen((prev) => !prev);
           setPicking(false);
         }}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown") return;
+          event.preventDefault();
+          setOpen(true);
+          actions.current?.querySelector("button")?.focus();
+        }}
       >
-        <AvatarVisual avatarId={avatarId} className="avatar-circle small" />
+        <span aria-hidden="true"><AvatarVisual avatarId={avatarId} className="avatar-circle small" /></span>
+        <span className="account-trigger-name">{displayName}</span>
+        <svg className="account-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
 
       {open && (
-        <div className="account-popover" role="dialog" aria-label="账号信息与操作">
+        <div id={menuId} className="account-popover" role="dialog" aria-label="账号信息与操作">
           <div className="account-popover-head">
             <span className="account-popover-caption">当前标签页账号</span>
             <button
               type="button"
               className="account-close"
               aria-label="关闭账号菜单"
-              onClick={() => {
-                setOpen(false);
-                setPicking(false);
-              }}
+              onClick={() => dismiss(true)}
             >
               ×
             </button>
@@ -336,7 +358,7 @@ export function AccountMenu({ username, roleLabel, onSignOut }) {
           </div>
 
           {picking && (
-            <div className="avatar-picker" role="region" aria-label="选择预设头像">
+            <div className="avatar-picker" role="region" aria-label="选择预设头像" ref={picker}>
               <div className="avatar-picker-title">选择预设头像</div>
               <div className="avatar-grid">
                 {PRESET_AVATARS.map((item) => (
@@ -356,10 +378,18 @@ export function AccountMenu({ username, roleLabel, onSignOut }) {
             </div>
           )}
 
-          <div className="account-actions">
+          <div className="account-actions" ref={actions} onKeyDown={(event) => {
+            if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const { firstElementChild, lastElementChild } = event.currentTarget;
+            const toEnd = event.key === "End" ||
+              (event.key !== "Home" && event.target === firstElementChild);
+            (toEnd ? lastElementChild : firstElementChild).focus();
+          }}>
             <button
               type="button"
               className="account-action-item"
+              aria-expanded={picking}
               onClick={() => setPicking((prev) => !prev)}
             >
               <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
@@ -371,8 +401,7 @@ export function AccountMenu({ username, roleLabel, onSignOut }) {
               type="button"
               className="account-action-item danger"
               onClick={() => {
-                setOpen(false);
-                setPicking(false);
+                dismiss();
                 onSignOut();
               }}
             >
