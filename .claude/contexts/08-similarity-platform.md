@@ -55,5 +55,6 @@
 - [STEP 平台操作帮助](../../Docs/STEP平台操作帮助.md)：面向测试人员的环境配置、启动顺序、工作台操作、管理员 API 与边界说明
 - [详细开发设计文档](../../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md)
 - [详细开发计划](../../Docs/STEP模型相似度对比与检索系统详细开发计划.md) · [当前待推进](../Plan.md)
-- [STEP-SIM-005 归档](../../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../../PlanDocs/STEP-SIM-004/STATUS.md)
+- [精排性能与大库扩展方案说明](../../Docs/STEP模型对比精排性能与大库扩展方案说明.md) · [精排性能与大库扩展详细优化计划](../../Docs/STEP模型对比精排性能与大库扩展详细优化计划.md)
+- [STEP-SIM-006 归档](../../PlanDocs/STEP-SIM-006/STATUS.md) · [STEP-SIM-005 归档](../../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../../PlanDocs/STEP-SIM-004/STATUS.md)
 - [相似度标准说明](../../Docs/STEP模型相似度评判逻辑与判断标准说明.md) · [开发报价单](../../Docs/STEP模型相似度对比与检索系统开发报价单.xlsx)

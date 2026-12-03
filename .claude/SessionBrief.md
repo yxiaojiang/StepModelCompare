@@ -4,7 +4,8 @@
 当前正式开发主线为 `STEP-SIM-004` + `STEP-SIM-005`（均已 ADOPTED，单人独立开发）：在 `Platform/` 下交付支持多企业数据隔离、可配置 `D1–D7` 多维相似度规则、五态人工确认防刷入库、Web 三维图形化对比检查及客户端混合同步双 API 的 STEP 模型相似度对比与检索服务平台。相似度分数仅用于检索排序与差异定位，不单独等同于工程直接替代放行。
 
 ## 当前已定口径
-- **讨论已全部收口**：`STEP-SIM-004` 与 `STEP-SIM-005` 均已 `ADOPTED` 归档，`PlanDocs/STATUS.md` 为 `IDLE`。
+- **讨论已全部收口**：`STEP-SIM-004`、`STEP-SIM-005` 与 `STEP-SIM-006` 均已 `ADOPTED` 归档，`PlanDocs/STATUS.md` 为 `IDLE`。
+- **最新已采纳优化口径（STEP-SIM-006，2026-12-03）**：不削弱安全门禁与 `exact_pruned` 无漏检底线，按 6 步依次走 CRDocs 推进：1) 真实 `d6_obb` 分段基准脚本 + 简并 $C_2$ 对称单测红线 → 2) P2-a 闭合体刚体不变量镜像条件跳过（`mirror_skip_reason` 不落库）→ 3) P1-a 活跃初值掩码 + `< 10000` 点批量查询 + 批量 SVD/Rodrigues/`atan2` → 4) 全链路复测裁决（不再重提 P2-b，需大提速另立等价并行话题）→ 5) P3-a 可选 `min_reliable_score`（默认 `None` 写库省略、`compare_jobs.below_min_score_count` 迁移、第 5 类找回归因与文档同步）→ 6) 统一超时参数与 P3-b 3k/30k 大库压测。详见 [精排性能与大库扩展方案说明](../Docs/STEP模型对比精排性能与大库扩展方案说明.md) 与 [详细优化计划](../Docs/STEP模型对比精排性能与大库扩展详细优化计划.md)。
 - **正式开发基线（v1.1）**：[详细开发设计文档](../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md) + [详细开发计划](../Docs/STEP模型相似度对比与检索系统详细开发计划.md) + [当前待推进](Plan.md)。
 - **已锁定的核心架构与代码逻辑（STEP-SIM-005）**：
   - 几何依赖：`cadquery-ocp-novtk`（8.0.1+，导入名 `OCP`）+ `numpy` + `scipy` + `libigl`（导入名 `igl`），移除 `pythonocc-core` 与 `trimesh`。
@@ -29,8 +30,9 @@
 - [STEP 平台部署帮助](../Docs/STEP平台部署帮助.md)：Windows 桌面部署面板（`deploy.pyw`）、`Deploy/` 目录说明、日常启停与维护注意点
 - [STEP 平台操作帮助](../Docs/STEP平台操作帮助.md)：Windows 本地部署、管理员初始化、浏览器及 SDK 测试步骤（含 5.6 节 `Deploy/` 日常使用）
 - [多企业平台模块记忆](contexts/08-similarity-platform.md) · [Demo 模块记忆](contexts/07-customer-demo.md)
-- [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)
+- [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-006 归档](../PlanDocs/STEP-SIM-006/STATUS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)
 
 ## 下一步
-1. 客户样本和服务器清单到位后，执行阶段 1 样本盘点、正例集和目标环境契约签认。
-2. 阶段 1 冻结后进行阶段 4 目标环境联调，完成现场六大验收并跟踪 [有效延期项](../CRDocs/DEFERRED.md)。
+1. 按 [Plan.md](Plan.md) 执行 `STEP-SIM-006` 六步精排性能与大库扩展优化（从 Step 1 基准脚本与简并 $C_2$ 对称单测红线起步，每步走 CRDocs 独立审查）。
+2. 客户样本和服务器清单到位后，执行阶段 1 样本盘点、正例集和目标环境契约签认。
+3. 阶段 1 冻结后进行阶段 4 目标环境联调，完成现场六大验收并跟踪 [有效延期项](../CRDocs/DEFERRED.md)。

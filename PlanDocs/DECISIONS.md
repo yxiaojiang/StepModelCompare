@@ -163,3 +163,28 @@ OCCT 8.0 在清空环境变量后无隐式资源文件依赖，第 2 步沙盒�
 **更新基线**　[详细开发设计文档](../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md) · [详细开发计划](../Docs/STEP模型相似度对比与检索系统详细开发计划.md) · [当前待推进](../.claude/Plan.md)
 
 **收口归档**　[采纳提案](STEP-SIM-005/PROPOSAL.md) · [终审及历轮审核](STEP-SIM-005/REVIEW.md) · [收口状态](STEP-SIM-005/STATUS.md)
+
+## STEP-SIM-006（2026-12-03）对比任务精排性能与大库扩展：D5 配准提速、镜像诊断条件触发与剪枝下限
+
+**状态**　ADOPTED。Gemini 第 2 轮独立复审收敛，用户已明确确认采纳收口。
+
+**决定**　基于本机 `Deploy/venv` 实测（单候选 `align_surfaces` 约 3 s，其中 `igl.AABB.squared_distance` 占 85–88%，Python 侧约 0.37–0.49 s，单次调用开销仅 0.022 s，Windows `spawn` 约 1.21 s），在不削弱安全门禁与 `exact_pruned` 无漏检底线的前提下，分三档推进精排提速、检索下限与大库压测：
+
+- **第 2 档 P2-a（镜像诊断条件触发，优先实施）**：仅使用 `v1.0.0` 现成且与跨 CAD 曲面类型无关的等距不变量（`d2_volume.volume_mm3`、`d4_surface.total_area_mm2`、`d6_obb.dims_sorted_mm`），严格要求双方均为闭合实体（`volume_available == True`、`is_open_shell == False`）且字段齐全为正才「可比较」；右手系有合格姿态时必跑镜像诊断，无合格姿态且任一方不可比较时保守必跑，仅当双方可比较且任一不变量相对差超容差（初值 `0.20`；实施时注意简并主轴下 OBB 边长 $29.3\%$ 边界的放宽保护）时跳过，置 `review_reason = "ALIGNMENT_FAILED"`；保持 `mirror_diagnostic: dict | None` 不变，新增不落库诊断键 `mirror_skip_reason`。
+- **第 1 档 P1-a（活跃初值批量与 Python 侧等价向量化）**：每轮维护 `_STOP_MM` 早停活跃初值掩码；合并活跃初值前/反向 `closest` 与 `_fit_rms` 查询且单次保持 `< 10000` 点（不触发 `libigl` 隐式多线程）；批量求解采用 `np.linalg.svd(full_matrices=False)` 按 `s > 1e-8 * s_max` 定秩（与 `lstsq(rcond=1e-8)` 等价，不用条件数平方的 6×6 法方程），旋转改批量 Rodrigues，姿态角改 $\operatorname{atan2}(\tfrac12\lVert\operatorname{vee}(R - R^{\mathsf T})\rVert, \tfrac12(\operatorname{tr}R - 1))$ 保障小角度精度。预计 P2-a + P1-a 后 600 面级不相似候选约 `1.4–1.7 s/件`，跑满 $K=50$ 走 `STEP-SIM-005` 混合同步 `202` 轮询。
+- **移出 P2-b 并前置简并对称红线**：两段式初值筛选在主惯性矩简并的 $C_2$ 对称件上可能漏掉第二合格姿态，本话题不实施（后续重提须另立话题并以主轴简并保护为前提）；第 1 步即在 `tests/test_alignment_d5.py` 增补简并 $C_2$ 对称方形法兰旋转单测作为 D5 改动红线。若后续仍需大幅提速，另立话题评估等价并行，不回到 P2-b。
+- **第 3 档 P3-a（可选可靠榜最低分 `min_reliable_score`）**：规则新增 `min_reliable_score: float | None = None`（`0–100`，默认关闭，随 `similarity_rules.missing_policy_json` 存储且为 `None` 时省略该键保障旧代码回滚兼容）；启用后可靠榜定义为「通过安全门禁且 `similarity_score >= min_reliable_score` 的前 `top_n` 名」；精排前按严格 `<` 精确剪枝（`model_id` 同分规则仅用于榜单下限），精排后通过门禁但 `card.total() < min_reliable_score` 与精排前剪除项统一计入 `below_min_score`（不进可靠榜与待复核）；`D5=0` 时同样精确淘汰低于下限候选；保持 `compare_jobs.termination` 三值约束不变，新增可空列 `compare_jobs.below_min_score_count`（配可回滚 Alembic 迁移）；规则页补充「启用后低分镜像件不进待复核」固定提示，并在验收分母中增设第 5 类归因 `below_min_score`，同步更新《详细开发设计文档》第 3.4/7.1 节与《评判逻辑与判断标准说明》第 4.2/4.3 节。
+- **第 3 档 P3-b（大库应用层与粗排规模压测）**：先用 3,000 / 30,000 件合成特征压测 `ranking.json` 跨进程序列化、主进程粗排（评估 FastAPI 线程 GIL 对 API 延迟的影响）与子进程裁剪载荷对比、以及 `needs_review` 全量落库与轮询响应体积；超同步预算 20% 或前端承载上限时另立话题治理，数据库硬过滤（PostgreSQL 列/JSONB 表达式索引，不引入 pgvector）排在应用层治理之后。
+- **超时与明确不做**：完成 P2-a、P1-a 复测后再统一 `config.py` 与设计文档 `compare_job_timeout`、`reaper_ttl`、$K$ 规划值（之前保持 `300 s` / `391 s`）；明确不做配准失败分充当下限、点开结果按需算 D5、本话题内并行、缓存候选 AABB 树及改动冻结 `Demo/`。
+
+**顺序**　六步依次经 CRDocs 独立审查推进：1) 基准脚本（真实 `d6_obb` 分段计时）与简并 $C_2$ 对称单测红线 → 2) P2-a 镜像诊断条件触发 → 3) P1-a 活跃初值批量与向量化 → 4) 复测并裁决（是否另立等价并行话题）→ 5) P3-a `min_reliable_score`、迁移、规则页提示、第 5 类找回归因与文档同步 → 6) 统一超时参数与 P3-b 3,000 / 30,000 件大库压测。
+
+**未决假设**
+
+- P1-a 在真实 `d6_obb` 下的实际提速、P2-a 在真实 B-Rep 特征下的实际跳过比例、现行算法能否通过简并 $C_2$ 对称单测，以及 OCCT 解析/`spawn`/序列化分段耗时，待第 1 步基准脚本与单测实测。
+- P2-a 容差 `0.20` 覆盖跨 CAD 重导出左右件的能力、客户件面数与主惯性矩近似简并对称件占比、`min_reliable_score` 默认值及同步 P95 按「触发剪枝」与「跑满 $K$」分口径考核，待阶段 1 客户样本盘点签认。
+- 3,000 / 30,000 件规模下 `ranking.json`、主进程粗排 GIL 延迟影响与 `needs_review` 落库规模，待第 6 步合成特征压测；`libigl` Python 绑定查询时是否释放 GIL，待另立等价并行话题时实测。
+
+**说明与实施计划**　[精排性能与大库扩展方案说明](../Docs/STEP模型对比精排性能与大库扩展方案说明.md) · [精排性能与大库扩展详细优化计划](../Docs/STEP模型对比精排性能与大库扩展详细优化计划.md) · [当前待推进](../.claude/Plan.md)
+
+**收口归档**　[采纳提案](STEP-SIM-006/PROPOSAL.md) · [终审及历轮审核](STEP-SIM-006/REVIEW.md) · [收口状态](STEP-SIM-006/STATUS.md)
