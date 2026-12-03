@@ -191,18 +191,19 @@ select { cursor: pointer; }
     backdrop-filter: blur(28px) saturate(220%);
     box-shadow: var(--menu-shadow);
   }
-  select option {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 22px;
-    padding: 10px 14px;
-    border-radius: 11px;
-    font: 500 14.5px / 1.5 var(--sans);
+  select option { padding: 10px 14px; border-radius: 11px; font: 500 14.5px / 1.5 var(--sans); }
+  .enterprise-select::picker(select) { inline-size: anchor-size(width); }
+  .enterprise-option-label, .enterprise-selected-option {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .enterprise-option-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .enterprise-option-separator, .enterprise-selected-option .enterprise-pending-count { display: none; }
+  /* 仅把徽标推到右侧，由浏览器保持勾选标记与企业名称的原有对齐。 */
   .enterprise-pending-count {
     flex: none;
+    margin-inline-start: auto;
     min-width: 1.45em;
     padding: 1px 6px;
     border-radius: var(--pill);

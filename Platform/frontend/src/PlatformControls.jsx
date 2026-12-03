@@ -178,25 +178,27 @@ export function RollingNumber({ value, animate = true }) {
     <span className="rolling-number-label">{value}</span>
     <span key={change.value} className="rolling-number-track" data-roll={change.previous !== null} aria-hidden="true"
       onAnimationEnd={() => setChange({ value: change.value, previous: null })}>
-      {change.previous !== null && <span className="rolling-number-previous" data-zero={change.previous === "0"}>
+      {change.previous !== null && <span className="rolling-number-previous">
         {change.previous}
       </span>}
-      <span className="rolling-number-current" data-zero={change.value === "0"}>{change.value}</span>
+      <span className="rolling-number-current">{change.value}</span>
     </span>
   </span>;
 }
 
 /** 使用管理端企业记录创建选择器，传入空选项名称和标准 select 属性。 */
-export function EnterpriseSelect({ enterprises, emptyLabel, ...props }) {
-  return <select {...props}>
+export function EnterpriseSelect({ enterprises, emptyLabel, className = "", ...props }) {
+  return <select className={`enterprise-select ${className}`.trim()} {...props}>
+    <button type="button"><selectedcontent className="enterprise-selected-option" /></button>
     <option value="">{emptyLabel}</option>
     {enterprises.map((row) => {
       const pending = Number(row.pending_total) || 0;
       const label = `${row.name} · ${row.code}`;
       return <option key={row.id} value={row.id} aria-label={`${label}${pending > 0 ? `，待审核 ${pending}` : ""}`}>
         <span className="enterprise-option-label">{label}</span>
-        {pending > 0 && <><span aria-hidden="true">{"\u00a0"}</span>
-          <span className="enterprise-pending-count" title={`待审核 ${pending} 个模型`}>{pending}</span></>}
+        {pending > 0 && <span className="enterprise-pending-count" title={`待审核 ${pending} 个模型`}>
+          <span className="enterprise-option-separator" aria-hidden="true">{"\u00a0"}</span>{pending}
+        </span>}
       </option>;
     })}
   </select>;

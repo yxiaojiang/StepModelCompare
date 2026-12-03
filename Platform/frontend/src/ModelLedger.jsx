@@ -266,6 +266,7 @@ function ReviewBatch({ selected, token, onExpired, onReviewed, rows, pageReady, 
 export function ModelLedger({ token, onExpired, admin = false, enterprises = [], summary, animateSummary, onScopeChange, onSummaryRefresh, onReady }) {
   const page = usePage(admin ? "/admin/models" : "/enterprise/models", token, onExpired, ledgerPageSize, true);
   const [hasPaged, setHasPaged] = useState(false);
+  const [filterTableHeight, setFilterTableHeight] = useState(0);
   const table = useRef(null);
   const shownPage = useRef(1);
   const [selected, setSelected] = useState(() => new Set());
@@ -274,13 +275,16 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
   const allSelected = pending.length > 0 && pending.every((row) => selected.has(row.id));
   const enterpriseNames = new Map(enterprises.map((row) => [row.id, row.name]));
   const pageReady = !page.loading && !page.error;
-  const enterpriseId = page.filters.enterprise_id || "";
-  const scope = enterpriseId ? (enterpriseNames.get(enterpriseId) ?? `企业 #${enterpriseId}`) : "全部企业";
+  const summaryEnterpriseId = summary?.enterpriseId;
+  const scope = summaryEnterpriseId ? (enterpriseNames.get(summaryEnterpriseId) ?? `企业 #${summaryEnterpriseId}`) : "全部企业";
+  const pendingTableHeight = page.loading ? filterTableHeight : 0;
   const fixedTableHeight = hasPaged || page.hasNext;
 
   usePanelReady(page.loading || summary?.loading, onReady);
   useLayoutEffect(() => {
-    if (page.loading || shownPage.current === page.number) return;
+    if (page.loading) return;
+    setFilterTableHeight(0);
+    if (shownPage.current === page.number) return;
     // 翻页只将表格内部移到新页首行，保留浏览器窗口的滚动位置。
     shownPage.current = page.number;
     if (table.current) table.current.scrollTop = 0;
@@ -307,6 +311,8 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
   }
 
   function applyFilters(filters) {
+    // 等待后台返回时保留原表格占位，避免清空旧行造成页面滚动范围骤减。
+    if (admin) setFilterTableHeight(table.current?.offsetHeight ?? 0);
     setSelected(new Set());
     setHasPaged(false);
     page.apply(filters);
@@ -354,8 +360,9 @@ export function ModelLedger({ token, onExpired, admin = false, enterprises = [],
       </form>
       {admin && <ReviewBatch selected={selected} token={token} onExpired={onExpired} onReviewed={refresh}
         rows={page.rows} pageReady={pageReady} disabled={page.loading} />}
-      {(page.rows.length > 0 || fixedTableHeight) && <div className="platform-table-wrap ledger-table-wrap" tabIndex={0}
-        ref={table} data-paged={fixedTableHeight} aria-busy={page.loading} role="region" aria-labelledby="ledger-heading">
+      {(page.rows.length > 0 || fixedTableHeight || pendingTableHeight > 0) && <div className="platform-table-wrap ledger-table-wrap" tabIndex={0}
+        ref={table} data-paged={fixedTableHeight} style={pendingTableHeight ? { blockSize: pendingTableHeight } : undefined}
+        aria-busy={page.loading} role="region" aria-labelledby="ledger-heading">
         <table className="platform-table" aria-label="模型台账">
           <thead><tr>
             {admin && <th><input type="checkbox" aria-label="选择本页全部待审模型" checked={allSelected}

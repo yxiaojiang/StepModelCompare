@@ -19,4 +19,5 @@
 | 2026-12-03 | STEP-PLAT-013 | [企业台账汇总与工作台交互](2026-12-03_STEP-PLAT-013_企业台账汇总与工作台交互/INDEX.md) | `APPROVED`（第 1 轮） | 企业范围汇总、四项指标、三维视口、首屏加载、PLAT-011-P2-2 核销 |
 | 2026-12-03 | STEP-PLAT-014 | [台账局部翻页与统计动效](2026-12-03_STEP-PLAT-014_台账局部翻页与统计动效/INDEX.md) | `APPROVED`（第 1 轮） | 台账翻页、玻璃顶栏、5 秒汇总、待审角标、数字滚动 |
 | 2026-12-03 | STEP-PLAT-015 | [企业待审核数量徽标](2026-12-03_STEP-PLAT-015_企业待审核数量徽标/INDEX.md) | `APPROVED`（第 2 轮） | pending_total、企业徽标、5 秒轮询、令牌隔离、台账联动刷新 |
+| 2026-12-03 | STEP-PLAT-016 | [企业切换动效与滚动稳定性](2026-12-03_STEP-PLAT-016_企业切换动效与滚动稳定性/INDEX.md) | `APPROVED`（第 1 轮） | 企业下拉对齐、正数徽标、范围切换、滚动稳定、1 秒数字轨道、reduced-motion |
 | 2026-12-03 | STEP-TOOLS-001 | [Windows 桌面部署面板](2026-12-03_STEP-TOOLS-001_Windows桌面部署面板/INDEX.md) | `APPROVED`（第 1 轮） | deploy.pyw、DeployActions.py、单实例、后台服务生命周期 |

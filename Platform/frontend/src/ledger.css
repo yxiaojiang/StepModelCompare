@@ -50,7 +50,7 @@
 .rolling-number-track { display: grid; }
 .rolling-number-track > span { grid-area: 1 / 1; }
 .rolling-number-previous { transform: translateY(-100%); }
-.rolling-number-track[data-roll="true"] { animation: number-roll-up 0.34s cubic-bezier(0.16, 1, 0.3, 1); }
+.rolling-number-track[data-roll="true"] { animation: number-roll-up 1s cubic-bezier(0.25, 0.7, 0.35, 1); }
 @keyframes number-roll-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
   .rolling-number-track[data-roll="true"] { animation: none; }

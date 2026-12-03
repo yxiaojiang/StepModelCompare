@@ -137,21 +137,22 @@
 .tab-count {
   display: inline-flex;
   overflow: hidden;
+  padding-inline: 8px;
   border-radius: var(--pill);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
-}
-/* 颜色随各自的数字一起移动，旧的 0 还可见时仍有灰色背景。 */
-.tab-count .rolling-number-track > span {
-  display: block;
-  padding: 2px 8px;
-  text-align: center;
   background: linear-gradient(135deg, #bc6a05, #ba460e);
   color: #fff;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
 }
-.tab-count .rolling-number-track > [data-zero="true"] {
+/* 待审角标的底色固定在外层，滚动轨道只承载数字。 */
+.tab-count .rolling-number { min-inline-size: 2ch; }
+.tab-count .rolling-number-track > span {
+  padding-block: 2px;
+  text-align: center;
+}
+.tab-count[data-zero="true"] {
   background: #e1e6ed;
   color: #455263;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
@@ -167,6 +168,7 @@
 }
 .tab-panel-stage[hidden] { display: none; }
 .tab-panel-stage:not([hidden]):not(.administration-stage) { animation: panel-enter 0.34s var(--spring); }
+html:has(.administration-stage:not([hidden])) { scrollbar-gutter: stable; }
 .administration-content[hidden] { display: none; }
 .administration-loading {
   display: grid;

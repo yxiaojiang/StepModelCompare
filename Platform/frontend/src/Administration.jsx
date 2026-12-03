@@ -34,10 +34,13 @@ function useLedgerSummary(token, onExpired, enterpriseId, revision, active) {
         if (signal.aborted) return;
         if (failure.status === 401) onExpired();
         else {
-          // 暂时无法更新时保留本企业上次成功结果，下一个周期继续查询。
           const retryable = !failure.status || failure.status === 429 || failure.status >= 500;
-          setSnapshot((previous) => retryable && previous?.token === token && previous.enterpriseId === enterpriseId && previous.data
-            ? previous : { token, enterpriseId, error: failure.message });
+          setSnapshot((previous) => {
+            const visible = previous?.token === token ? previous : null;
+            if (retryable && visible?.enterpriseId === enterpriseId && visible.data) return visible;
+            // 失败只更新请求状态，保留上次成功的范围和数据，避免把旧数字显示为新企业的统计。
+            return { ...visible, token, failure: { enterpriseId, revision, message: failure.message } };
+          });
         }
       } finally {
         pending = false;
@@ -53,8 +56,15 @@ function useLedgerSummary(token, onExpired, enterpriseId, revision, active) {
       document.removeEventListener("visibilitychange", load);
     };
   }, [active, enterpriseId, onExpired, revision, token]);
-  const current = snapshot?.token === token && snapshot?.enterpriseId === enterpriseId;
-  return current ? snapshot : { loading: active };
+  const visible = snapshot?.token === token ? snapshot : null;
+  const failure = visible?.failure;
+  const error = failure?.enterpriseId === enterpriseId && failure?.revision === revision ? failure.message : "";
+  return {
+    enterpriseId: visible?.enterpriseId ?? enterpriseId,
+    data: visible?.data,
+    loading: active && visible?.enterpriseId !== enterpriseId && !error,
+    error,
+  };
 }
 
 function Enterprises({ token, onExpired, onCreated, onReady }) {
@@ -205,7 +215,7 @@ export function Administration({ token, onExpired, initialTab, onTabChange, read
   }, [enterprise.loading, onReady, panelReady, ready]);
   const props = { token, onExpired, enterprises: enterprise.rows, onReady: ready ? undefined : markReady };
   const items = useMemo(() => tabs.map((item) => item.id === "models" && pendingCount !== null
-    ? { ...item, label: <>{item.label}<span className="tab-count" title="所属企业范围内待审核模型">
+    ? { ...item, label: <>{item.label}<span className="tab-count" data-zero={String(pendingCount) === "0"} title="所属企业范围内待审核模型">
       <RollingNumber value={String(pendingCount)} animate={active} /></span></> }
     : item), [active, pendingCount]);
 
