@@ -109,11 +109,11 @@ def enqueue_compare(
 
 def commit_trial_results(
     engine: Engine, job_id: int, results: Sequence[dict], *, termination: str | None = None,
-    max_untested_upper: float | None = None, now: datetime | None = None,
+    max_untested_upper: float | None = None, below_min_score_count: int | None = None, now: datetime | None = None,
 ) -> bool:
     """发布一次试用任务的整批结果。仅本次完成实扣并发布时返回 True。
 
-    results 是 CompareResult 字段字典集合，termination 与 max_untested_upper 来自精排。
+    results 是 CompareResult 字段字典集合，终止原因、截断上界及低分计数来自精排。
     超时置 QUOTA_EXPIRED 并返回 False。重复、未领取或缺少预占的任务返回 False，越界候选抛 QuotaError。
     """
     with engine.begin() as connection:
@@ -134,13 +134,16 @@ def commit_trial_results(
         if job.query_storage_path is not None:
             require_job_identity(connection, job, moment)
         _deduct_in_flight(connection, job.user_id, commit=True)
-        _publish(connection, job_id, results, termination, max_untested_upper, moment)
+        _publish(connection, job_id, results, termination, max_untested_upper, below_min_score_count, moment)
         return True
 
 
 def commit_enterprise_results(engine, job_id: int, results: Sequence[dict], *, termination: str,
-                              max_untested_upper: float | None) -> bool:
-    """发布一笔普通或管理员对比，在同事务内复核任务身份及候选范围；重复完成返回 False。"""
+                              max_untested_upper: float | None, below_min_score_count: int | None = None) -> bool:
+    """按 job_id 发布结果和精排诊断，适用于普通或管理员对比。
+
+    同事务内复核任务身份及候选范围，成功返回 True，重复完成返回 False，越界候选抛 QuotaError。
+    """
     with engine.begin() as connection:
         job = _locked_job(connection, job_id)
         if job is None or job.status != "RUNNING" or _has_reservation(connection, job_id):
@@ -151,7 +154,7 @@ def commit_enterprise_results(engine, job_id: int, results: Sequence[dict], *, t
             raise QuotaError("FORBIDDEN")
         _check_result_visibility(connection, scope, job.enterprise_id, results)
         require_job_identity(connection, job, moment)
-        _publish(connection, job_id, results, termination, max_untested_upper, moment)
+        _publish(connection, job_id, results, termination, max_untested_upper, below_min_score_count, moment)
         return True
 
 
@@ -288,11 +291,12 @@ def _has_reservation(connection, job_id):
     )).scalar_one_or_none() is not None
 
 
-def _publish(connection, job_id, results, termination, max_untested_upper, moment):
+def _publish(connection, job_id, results, termination, max_untested_upper, below_min_score_count, moment):
     if results:
         connection.execute(CompareResult.__table__.insert(), [dict(result, job_id=job_id) for result in results])
     connection.execute(update(CompareJob).where(CompareJob.id == job_id).values(
-        status="DONE", termination=termination, max_untested_upper=max_untested_upper, finished_at=moment,
+        status="DONE", termination=termination, max_untested_upper=max_untested_upper,
+        below_min_score_count=below_min_score_count, finished_at=moment,
     ))
 
 

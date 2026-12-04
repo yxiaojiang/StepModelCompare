@@ -21,3 +21,9 @@
 | 2026-12-03 | STEP-PLAT-015 | [企业待审核数量徽标](2026-12-03_STEP-PLAT-015_企业待审核数量徽标/INDEX.md) | `APPROVED`（第 2 轮） | pending_total、企业徽标、5 秒轮询、令牌隔离、台账联动刷新 |
 | 2026-12-03 | STEP-PLAT-016 | [企业切换动效与滚动稳定性](2026-12-03_STEP-PLAT-016_企业切换动效与滚动稳定性/INDEX.md) | `APPROVED`（第 1 轮） | 企业下拉对齐、正数徽标、范围切换、滚动稳定、1 秒数字轨道、reduced-motion |
 | 2026-12-03 | STEP-TOOLS-001 | [Windows 桌面部署面板](2026-12-03_STEP-TOOLS-001_Windows桌面部署面板/INDEX.md) | `APPROVED`（第 1 轮） | deploy.pyw、DeployActions.py、单实例、后台服务生命周期 |
+| 2026-12-04 | STEP-SIM-006 Step 1 | [D5 基准与简并对称红线](2026-12-04_STEP-SIM-006-Step1_D5基准与简并对称红线/INDEX.md) | `APPROVED`（第 2 轮） | 39 件基准、真实 d6_obb、1e-9 容差、PowerShell 5.1、C2 红线 |
+| 2026-12-04 | STEP-SIM-006 Step 2 | [闭合体镜像诊断条件触发](2026-12-04_STEP-SIM-006-Step2_闭合体镜像诊断条件触发/INDEX.md) | `APPROVED`（第 1 轮） | P2-a、刚体不变量、简并 OBB、镜像跳过、39 件基准 |
+| 2026-12-04 | STEP-SIM-006 Step 3 | [活跃初值批量查询与兼容求解](2026-12-04_STEP-SIM-006-Step3_活跃初值批量查询与兼容求解/INDEX.md) | `APPROVED`（第 1 轮） | P1-a、批量 AABB、批量 SVD、法向并列、39 件等价 |
+| 2026-12-04 | STEP-SIM-006 Step 4 | [全链路复测与提速裁决](2026-12-04_STEP-SIM-006-Step4_全链路复测与提速裁决/INDEX.md) | `APPROVED`（第 1 轮） | 39 件空载基准、25 秒同步、K=50、202 轮询、试用配额结算 |
+| 2026-12-04 | STEP-SIM-006 Step 5 | [可选可靠榜最低分](2026-12-04_STEP-SIM-006-Step5_可选可靠榜最低分/INDEX.md) | `APPROVED`（第 1 轮） | P3-a、精确剪枝、低分计数、迁移 0005、找回分母 |
+| 2026-12-04 | STEP-SIM-006 Step 6 | [超时参数统一与大库压测](2026-12-04_STEP-SIM-006-Step6_超时参数统一与大库压测/INDEX.md) | `APPROVED`（第 1 轮） | P3-b、K=50、3,000 / 30,000 件、FastAPI、待复核体积 |

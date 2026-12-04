@@ -118,6 +118,16 @@ class ScoreTests(TestCase):
         with self.assertRaises(ValueError):
             ComparisonRule(weights=_rule(D5=100).weights, thresholds={"rms_mm": float("nan")})
 
+    def test_minimum_score_accepts_only_finite_scores_in_range(self):
+        """留空、零分及满分均有效，超范围和非有限分数均拒绝。"""
+        weights = _rule(D5=100).weights
+        self.assertIsNone(ComparisonRule(weights=weights).min_reliable_score)
+        for value in (None, 0., 72.5, 100.):
+            self.assertEqual(ComparisonRule(weights=weights, min_reliable_score=value).min_reliable_score, value)
+        for value in (-0.01, 100.01, float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                ComparisonRule(weights=weights, min_reliable_score=value)
+
 
 class PruningTests(TestCase):
     """用精排桩验证上界、榜尾、预算和安全互相独立。"""
@@ -214,6 +224,90 @@ class PruningTests(TestCase):
         self.assertEqual(result["termination"], "exact_no_d5")
         self.assertEqual(result["results"][0]["model_id"], 2)
         self.assertEqual(result["results"][0]["breakdown"]["D5"]["weighted_score"], 0.)
+
+    def test_minimum_score_counts_both_stages_and_still_reviews_failed_alignment(self):
+        """上界等于门槛的候选仍精排，过门禁的掉分件与上界低分件合计。"""
+        query = _volume(100.)
+        candidates = [_candidate(i, _volume(volume)) for i, volume in enumerate((100., 110., 100., 200.), 1)]
+        base_rule = _rule(D2=50, D5=50)
+        minimum = score_features(query, candidates[1]["feature_payload"], base_rule).upper_bound()
+        rule = ComparisonRule(weights=base_rule.weights, min_reliable_score=minimum)
+        alignment = {1: _refined(1.8), 2: _refined(), 3: _refined(8., reason="HANDEDNESS_MISMATCH")}
+        refine = Mock(side_effect=lambda row: alignment[row["model_id"]])
+        result = rank_candidates(query, candidates, rule, top_n=4, budget=3, refine=refine)
+        self.assertEqual([call.args[0]["model_id"] for call in refine.call_args_list], [1, 3, 2])
+        self.assertEqual([(row["model_id"], row["similarity_score"]) for row in result["results"]], [(2, minimum)])
+        self.assertEqual([row["model_id"] for row in result["needs_review"]], [3])
+        self.assertEqual(result["below_min_score_count"], 2)
+        self.assertEqual((result["termination"], result["truncated_model_ids"]), ("exact_pruned", []))
+
+        limited = rank_candidates(query, candidates, rule, top_n=4, budget=1, refine=refine)
+        self.assertEqual(limited["below_min_score_count"], 2)
+        self.assertEqual((limited["termination"], limited["truncated_model_ids"]), ("truncated_by_k", [3, 2]))
+        self.assertEqual(limited["max_untested_upper"], 100.)
+
+        full = rank_candidates(query, candidates, rule, top_n=1, budget=1, refine=lambda row: _refined())
+        self.assertEqual((full["below_min_score_count"], full["pruned_model_ids"]), (1, [3, 2]))
+        self.assertEqual(full["termination"], "exact_pruned")
+
+    def test_minimum_score_prunes_without_refine_when_d5_weight_is_zero(self):
+        """零 D5 权重的低分件跳过几何，达标件仍经过独立门禁。"""
+        query = _volume(100.)
+        candidates = [_candidate(1, query), _candidate(2, _volume(200.))]
+        rule = ComparisonRule(weights=_rule(D2=100).weights, min_reliable_score=100.)
+        refine = Mock(return_value=_refined(reason="HANDEDNESS_MISMATCH"))
+        result = rank_candidates(query, candidates, rule, top_n=2, budget=1, refine=refine)
+        refine.assert_called_once_with(candidates[0])
+        self.assertEqual((result["termination"], result["below_min_score_count"]), ("exact_no_d5", 1))
+        self.assertEqual([row["model_id"] for row in result["needs_review"]], [1])
+        refine.reset_mock()
+        result = rank_candidates(query, candidates[1:], rule, top_n=2, budget=1, refine=refine)
+        refine.assert_not_called()
+        self.assertEqual((result["termination"], result["below_min_score_count"]), ("exact_no_d5", 1))
+
+    def test_minimum_score_matches_exhaustive_reference(self):
+        """固定种子穷举每批候选，核对精确榜单、门禁分流和低分归因。"""
+        rng = Random(625)
+        for d2 in (0, 25, 50, 75, 100):
+            for minimum in (0., 25., 50., 72.5, 100.):
+                for policy in ("ZERO", "NEUTRAL", "REALLOCATE"):
+                    rule = ComparisonRule(weights=_rule(D2=d2, D5=100 - d2).weights,
+                                          min_reliable_score=minimum, one_side_missing=policy)
+                    query = _volume(rng.choice((100., None)))
+                    cases = list(range(20))
+                    rng.shuffle(cases)
+                    candidates = [_candidate(i, _volume(rng.choice((100., 110., 120., None)))) for i in cases]
+                    alignments = {i: _refined(rms=rng.choice((0., 0.25, 1.8)),
+                                              reason=rng.choice((None, None, "ALIGNMENT_FAILED"))) for i in cases}
+                    expected, review, below = [], [], 0
+                    for candidate in candidates:
+                        model_id = candidate["model_id"]
+                        card = score_features(query, candidate["feature_payload"], rule)
+                        upper = card.upper_bound()
+                        alignment = alignments[model_id]
+                        card.apply_surface(alignment, rule)
+                        score = card.total()
+                        if upper is None:
+                            review.append(model_id)
+                        elif upper < minimum:
+                            below += 1
+                        elif alignment["needs_review"]:
+                            review.append(model_id)
+                        elif score < minimum:
+                            below += 1
+                        else:
+                            expected.append((score, model_id))
+                    expected.sort(key=lambda row: (-row[0], row[1]))
+                    with self.subTest(d2=d2, minimum=minimum, policy=policy):
+                        for top_n in (4, 20):
+                            result = rank_candidates(query, candidates, rule, top_n=top_n, budget=20,
+                                                     refine=lambda row: alignments[row["model_id"]])
+                            actual = [(row["similarity_score"], row["model_id"]) for row in result["results"]]
+                            self.assertEqual(actual, expected[:top_n])
+                            self.assertEqual(result["truncated_model_ids"], [])
+                            if top_n == 20:
+                                self.assertEqual([row["model_id"] for row in result["needs_review"]], sorted(review))
+                                self.assertEqual(result["below_min_score_count"], below)
 
 
 def _seed_feature(connection, model_id, payload, status="APPROVED"):

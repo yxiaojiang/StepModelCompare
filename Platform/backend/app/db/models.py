@@ -207,6 +207,7 @@ class CompareJob(Base):
             "termination IN ('exact_pruned', 'truncated_by_k', 'exact_no_d5')",
             name="ck_compare_jobs_termination",
         ),
+        CheckConstraint("below_min_score_count >= 0", name="ck_compare_jobs_below_min_score_count"),
         Index("ix_compare_jobs_queue", "status", "created_at", "id"),
     )
 
@@ -222,6 +223,7 @@ class CompareJob(Base):
     status: Mapped[str] = mapped_column(String(10), server_default=text("'QUEUED'"))
     termination: Mapped[str | None] = mapped_column(String(16))
     max_untested_upper: Mapped[float | None] = mapped_column(Float)
+    below_min_score_count: Mapped[int | None] = mapped_column(Integer)
     error_code: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP, server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(TIMESTAMP)

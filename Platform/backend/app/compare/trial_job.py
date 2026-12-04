@@ -92,6 +92,7 @@ def _run(settings, pool, engine, vault, query, job_id, *, require_trial):
         publish = commit_trial_results if trial else commit_enterprise_results
         published = publish(
             engine, job_id, rows, termination=ranking["termination"], max_untested_upper=ranking["max_untested_upper"],
+            below_min_score_count=ranking["below_min_score_count"],
         )
         return published
     except QuotaError as error:

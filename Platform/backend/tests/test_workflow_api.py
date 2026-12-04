@@ -131,10 +131,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(library.is_file())
         self.assertIn("已删除 0 个文件", run("--apply"))
 
-    def _rule(self, client, name, dimension, enterprise=None):
+    def _rule(self, client, name, dimension, enterprise=None, **settings):
         response = client.post("/api/v1/admin/rules", auth=self.admin, json={
             "name": name, "enterprise_id": enterprise,
-            "rule": {"weights": {f"D{index}": 100 if index == dimension else 0 for index in range(1, 8)}},
+            "rule": {"weights": {f"D{index}": 100 if index == dimension else 0 for index in range(1, 8)}, **settings},
         })
         self.assertEqual(response.status_code, 201, response.text)
         rule = response.json()
@@ -679,6 +679,68 @@ class WorkflowTests(unittest.TestCase):
                                                     .where(User.id == self.trial_id)).one(), (1, 0))
                 self.assertEqual(connection.execute(select(Model.selected_count).where(Model.id == first)).scalar_one(), 1)
                 self.assertIn("MODEL_REJECTED", connection.execute(select(AuditLog.action)).scalars().all())
+
+    def test_minimum_score_rule_and_result_count_round_trip(self):
+        """真实任务贯通历史规则、写库兼容、同步与轮询计数、候选范围及试用结算。"""
+        payload = _DEMO.read_bytes()
+        with patch.dict(os.environ, self.env), TestClient(create_app()) as client:
+            model_id = self._ingest(client, payload)["accepted"][0]["model_id"]
+            approved = client.post(f"/api/v1/admin/models/{model_id}/approve", auth=self.admin,
+                                   json={"public_demo": True})
+            self.assertEqual(approved.status_code, 200, approved.text)
+            self._model_state(model_id, "APPROVED")
+            files = {"file": ("part.step", payload)}
+            endpoint = "/api/v1/client/compare"
+
+            disabled = self._rule(client, "未设置最低分", 2, min_reliable_score=None)
+            zero = self._rule(client, "零分门槛", 2, self.teams[0], min_reliable_score=0)
+            self.assertEqual(zero["rule"]["min_reliable_score"], 0)
+            complete = client.post(endpoint, auth=self.members[0], files=files)
+            self.assertEqual(complete.status_code, 200, complete.text)
+            self.assertEqual(complete.json()["below_min_score_count"], 0)
+
+            complete = client.post(endpoint, auth=self.trial, files=files)
+            self.assertEqual(complete.status_code, 200, complete.text)
+            self.assertIsNone(complete.json()["below_min_score_count"])
+            with self.engine.begin() as connection:
+                stored = connection.execute(select(SimilarityRule.missing_policy_json).where(
+                    SimilarityRule.id == disabled["rule_id"],
+                )).scalar_one()
+                self.assertNotIn("min_reliable_score", stored)
+                snapshot = connection.execute(select(CompareJob.rule_version_snapshot).where(
+                    CompareJob.id == complete.json()["job_id"],
+                )).scalar_one()
+                self.assertNotIn("min_reliable_score", snapshot["rule"])
+                feature = connection.execute(select(ModelFeature.feature_payload).where(
+                    ModelFeature.model_id == model_id,
+                )).scalar_one()
+                feature["d2_volume"]["volume_mm3"] *= 2
+                connection.execute(update(ModelFeature).where(ModelFeature.model_id == model_id)
+                                   .values(feature_payload=feature))
+
+            global_rule = self._rule(client, "试用最低分", 2, min_reliable_score=100)
+            team_rule = self._rule(client, "企业最低分", 2, self.teams[0], min_reliable_score=100)
+            complete = client.post(endpoint, auth=self.members[0], files=files)
+            self.assertEqual(complete.status_code, 200, complete.text)
+            self.assertEqual(complete.json()["rule_version"], team_rule["version"])
+            client.app.state.settings.sync_wait_timeout = 0.001
+            queued = client.post(endpoint, auth=self.trial, files=files)
+            self.assertEqual(queued.status_code, 202, queued.text)
+            self.assertNotIn("below_min_score_count", queued.json())
+            url = queued.headers["Location"]
+            self.assertEqual(client.get(url, auth=self.members[0]).status_code, 404)
+            done = self._poll(client, url, self.trial)
+            self.assertEqual(done.status_code, 200, done.text)
+            self.assertEqual(done.json()["rule_version"], global_rule["version"])
+            self.assertEqual(done.json()["trial_remaining"], 3)
+            for result in (complete.json(), done.json()):
+                self.assertEqual(result["below_min_score_count"], 1)
+                self.assertEqual((result["candidates"], result["needs_review_items"]), ([], []))
+                self.assertEqual(result["termination"], "exact_no_d5")
+                with self.engine.connect() as connection:
+                    self.assertEqual(connection.execute(select(CompareJob.below_min_score_count).where(
+                        CompareJob.id == result["job_id"],
+                    )).scalar_one(), 1)
 
     def test_concurrent_upload_and_mixed_queue_capacity_and_reaping(self):
         """并发重复件只建一条台账，企业与试用并发共用队列容量，启动定时器后释放超时预占。"""

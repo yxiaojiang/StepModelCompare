@@ -30,6 +30,8 @@
   font-weight: 600;
   min-width: 0;
 }
+.rule-fields { align-items: start; }
+.platform-form .platform-field-hint { margin-top: 8px; color: var(--secondary); }
 .platform-form .platform-check { display: flex; align-items: center; min-height: var(--control-height); }
 .platform-form fieldset {
   min-width: 0;

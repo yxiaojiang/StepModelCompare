@@ -146,7 +146,7 @@ Platform/
 2. **第二层：对比任务 Worker 进程内复用 `igl.AABB` 树批量精排（不逐次起子进程）**：
    - 查询件经 OCCT 子进程解析出特征与 `.npz` 网格后，对比任务 Worker 在本进程内一次性构建查询件的 `igl.AABB` 树；
    - 对有效权重上界剪枝筛出的至多 $K$ 个候选件，直接加载候选 `.npz` 缓存并在本 Worker 进程内顺序执行 24 初值 Trimmed ICP 与双向距离计算，消除每次 ICP 启动子进程的开销；
-   - 整场对比任务受**任务级总硬超时 `compare_job_timeout`**（默认 `120s`，涵盖查询件解析 + 至多 $K$ 次 ICP）保护，超时由父进程终止该任务 Worker 并走配额回滚。
+   - 整场对比任务受**任务级总硬超时 `compare_job_timeout`**（默认 `300s`，涵盖查询件解析、子进程启动与至多 $K$ 次 ICP）保护，超时由父进程终止该任务 Worker 并走配额回滚。
 
 ### 3.2 `D1–D7` 特征提取、`model_features` 版本隔离与 JSON Schema
 
@@ -238,60 +238,51 @@ Platform/
 
 ### 3.4 有效权重上界剪枝与 $K$ 截断算法
 
+管理员可为规则设置 `min_reliable_score`，取值为 0 到 100 的有限数，默认关闭。启用后，可靠榜取通过独立安全门禁且综合分大于等于最低分的前 `top_n` 件。上界严格低于最低分的候选无需配准，直接计入低分数，因此低上界的镜像件等也不会进入待复核区。D5 有效权重为零时，上界就是确切分，达到门槛的候选仍需通过门禁。缺少特征、有效特征不足及已经精排但未通过门禁的处理规则照常生效。
+
 ```python
-# 伪代码：动态权重下的上界剪枝精排（保证有效权重放大时不误剪）
-def rank_candidates(query_feat, approved_models, rule, top_n=5):
-    scored_no_d5 = []
-    need_icp = []
+# 伪代码：先应用固定最低分，再用已确认的榜尾和精排预算终止遍历。
+def rank_candidates(query_feat, approved_models, rule, top_n, budget):
+    # 缺特征或有效维度为空的候选先进入待复核，其余按重分配后的权重计算上界。
+    work, review = build_score_cards(query_feat, approved_models, rule)
+    work.sort(key=lambda row: (-row.upper, -row.quick_geometry, row.model_id))
+    termination = "exact_pruned" if any(row.d5_weight > 0 for row in work) else "exact_no_d5"
+    minimum = rule.min_reliable_score
+    below = None
+    if minimum is not None:
+        # 上界等于门槛的候选保留。先截掉低分尾段，使门槛归因与 K 截断互斥。
+        below = remove_suffix_with_upper_strictly_below(work, minimum)
 
-    for m in approved_models:
-        V, W_eff, warnings, insufficient = resolve_effective_weights(query_feat, m.feat, rule)
-        if insufficient:
-            record_needs_review(m, reason="INSUFFICIENT_FEATURES", warnings=warnings)
-            continue
-        s_other = sum((W_eff[i] / 100.0) * subscore(i, query_feat, m.feat, rule)
-                      for i in V if i != "D5")
-        w_d5_eff = W_eff.get("D5", 0.0)
-        if w_d5_eff == 0.0:
-            scored_no_d5.append((s_other, m, warnings, W_eff))
-        else:
-            upper_bound = s_other + w_d5_eff  # 使用重分配后的有效权重 W'_D5(q, m)
-            tie_break = quick_geom_proximity(query_feat, m.feat)
-            need_icp.append((upper_bound, tie_break, s_other, w_d5_eff, m, warnings, W_eff))
-
-    # 若未启用 D5，直接全量精确返回，无截断
-    if not need_icp:
-        return finalize(scored_no_d5, termination="exact_no_d5")
-
-    # 按真实乐观上界降序排列
-    need_icp.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    reliable_heap = list(scored_no_d5)  # 维护当前已确认的可靠候选
-    icp_budget_k = rule.max_refine_k    # 服务端可配精排上限 K（如默认 50）
-    icp_count = 0
-    termination = "exact_pruned"
+    best = []
+    refined = 0
     max_untested_upper = None
-
-    for idx, (ub, _, s_other, w_d5_eff, m, warnings, W_eff) in enumerate(need_icp):
-        current_top5_floor = nth_score(reliable_heap, top_n)  # 不足 top_n 时为 -inf
-        if ub <= current_top5_floor:
-            termination = "exact_pruned"  # 数学保证无漏检
+    for row in work:
+        if len(best) == top_n:
+            floor = best[-1]
+            if row.upper < floor.score:
+                break
+            if row.upper == floor.score and row.model_id > floor.model_id:
+                continue
+        if refined >= min(budget, rule.max_refine_k):
+            termination = "truncated_by_k"
+            max_untested_upper = row.upper
             break
-        if icp_count >= icp_budget_k:
-            termination = "truncated_by_k"  # 算力预算截断，须记录诊断与计入验收分母
-            max_untested_upper = ub
-            break
+        refined += 1
+        alignment = refine(row, rule)
+        if alignment.needs_review:
+            review.append(row.with_review(alignment))
+            continue
+        total = row.total(alignment)
+        if minimum is not None and total < minimum:
+            below += 1
+            continue
+        best = sorted(best + [row.with_score(total)], key=lambda item: (-item.score, item.model_id))[:top_n]
 
-        icp_count += 1
-        d5_res = run_icp_alignment_in_worker(query_feat, m.feat, rule)
-        if d5_res.is_ambiguous or d5_res.align_failed:
-            record_needs_review(m, reason=d5_res.reason, warnings=warnings, d5_res=d5_res)
-        else:
-            total = s_other + (w_d5_eff / 100.0) * d5_res.score
-            reliable_heap.append((total, m, warnings, W_eff, d5_res))
-
-    return finalize(reliable_heap, termination=termination,
-                    icp_count=icp_count, max_untested_upper=max_untested_upper)
+    return finalize(best, review, termination=termination, max_untested_upper=max_untested_upper,
+                    below_min_score_count=below, refined_count=refined)
 ```
+
+低分候选在可靠榜和待复核区均不列出。`compare_jobs.below_min_score_count` 与结果同事务发布，网页与客户端 API 的完成响应均返回该值。`NULL` 表示未启用或旧任务，启用后无低分候选时为 `0`，正数在网页结果区提示。`termination` 沿用 `exact_pruned`、`truncated_by_k` 和 `exact_no_d5`。未启用的规则在 `missing_policy_json` 和任务规则快照中省略 `min_reliable_score`，使它们可由旧版服务读取。
 
 ---
 
@@ -308,8 +299,8 @@ def rank_candidates(query_feat, approved_models, rule, top_n=5):
 | `trial_reservations` | `id`, `user_id`, `job_id`, `status` (`RESERVED`/`COMMITTED`/`RELEASED`/`EXPIRED`), `created_at`, `updated_at`, `expires_at` | 状态变更强制带 `WHERE status='RESERVED'` CAS 条件；`COMMITTED` 失败时拦截迟到比对结果 |
 | `models` | `id`, `enterprise_id` (`NULL` 或专用 ID 表示公共演示库), `is_public_demo`, `md5`, `model_name`, `original_filename`, `file_size_bytes`, `storage_path`, `status` (`PENDING`/`INDEXING`/`APPROVED`/`PARSE_FAILED`/`REJECTED`), `uploader_id`, `uploaded_at`, `reviewer_id`, `reviewed_at`, `approved_at`, `reject_or_error_reason`, `selected_count` (默认 0) | 索引 `(enterprise_id, status)`、`(enterprise_id, md5)`；记录客户要求全部 6 项台账字段 |
 | `model_features` | `id`, `model_id` (FK), `feature_version`, `feature_payload` (JSONB), `sample_points_path`, `glb_path`, `status` (`READY`/`FAILED`), `extracted_at` | `UNIQUE(model_id, feature_version)`；按版本隔离存储，配合系统 `active_feature_version` 原子切换，杜绝升级期新旧特征混算 |
-| `similarity_rules` | `id`, `scope` (`GLOBAL`/`ENTERPRISE`), `enterprise_id` (可空), `name`, `version`, `is_active`, `active_feature_version` (默认 `"1.0.0"`), `weights_json` (`D1..D7`), `thresholds_json`, `missing_policy_json` (区分 `both_missing` 与 `one_side_missing`), `max_refine_k`, `updated_by`, `updated_at` | 同一生效域仅 1 条 `is_active=true` |
-| `compare_jobs` | `id`, `user_id`, `enterprise_id`, `source` (`WEB`/`CLIENT_API`), `query_filename`, `query_md5`, `query_storage_path`, `rule_version_snapshot` (JSONB), `status` (`QUEUED`/`RUNNING`/`DONE`/`FAILED`), `termination` (`exact_pruned`/`truncated_by_k`/`exact_no_d5`), `max_untested_upper`, `error_code`, `created_at`, `finished_at` | 独立归档查询，不混入 `models` 库 |
+| `similarity_rules` | `id`, `scope` (`GLOBAL`/`ENTERPRISE`), `enterprise_id` (可空), `name`, `version`, `is_active`, `active_feature_version` (默认 `"1.0.0"`), `weights_json` (`D1..D7`), `thresholds_json`, `missing_policy_json` (`both_missing`、`one_side_missing`、可选 `min_reliable_score` 等), `max_refine_k`, `updated_by`, `updated_at` | 同一生效域仅 1 条 `is_active=true` |
+| `compare_jobs` | `id`, `user_id`, `enterprise_id`, `source` (`WEB`/`CLIENT_API`), `query_filename`, `query_md5`, `query_storage_path`, `rule_version_snapshot` (JSONB), `status` (`QUEUED`/`RUNNING`/`DONE`/`FAILED`), `termination` (`exact_pruned`/`truncated_by_k`/`exact_no_d5`), `max_untested_upper`, `below_min_score_count`, `error_code`, `created_at`, `finished_at` | 独立归档查询；低分计数为可空非负整数 |
 | `compare_results` | `id`, `job_id`, `model_id`, `rank`, `similarity_score`, `needs_review`, `review_reason`, `breakdown_json` (各维度实测误差、子分、有效权重、缺失标记), `align_matrix_json`, `is_selected` | 关联 `compare_jobs` 与 `models` |
 | `audit_logs` | `id`, `actor_id`, `action`, `target_type`, `target_id`, `detail_json` (已脱敏), `ip_address`, `created_at` | 记录审核入库、驳回、规则修改、配额变更与异常登录 |
 
@@ -364,7 +355,7 @@ stateDiagram-v2
    - 后台定时扫描 `status = 'RESERVED' AND expires_at < NOW()`，在短事务内带 `WHERE id = :rid AND status = 'RESERVED'` 更新为 `EXPIRED`，仅在 `rowcount == 1` 时扣减 `in_flight_count`；
    - **硬性公式约束**：设队列最大等待上限为 `queue_wait_timeout`，单次对比任务总硬超时（含查询件 OCCT 解析 + 至多 $K$ 次 `igl` ICP 精排）为 `compare_job_timeout`，则必须满足：
      $$\text{reaper\_ttl} > \text{queue\_wait\_timeout} + \text{compare\_job\_timeout} + 30\text{s 缓冲}$$
-     （例如排队上限 `60s` + 任务总硬超时 `120s` + 缓冲 `30s` → 整秒配置至少 `211s`）。
+     （例如排队上限 `60s` + 任务总硬超时 `300s` + 缓冲 `30s` → 整秒配置至少 `391s`）。
 
 ---
 
@@ -486,8 +477,8 @@ stateDiagram-v2
 | 验收项 | 测试方法与通过红线 |
 | --- | --- |
 | **1. 动态权重、缺项与防除零** | 配置 3 组权重（5 项各 20%、30%/10% 非均分、仅开 D1/D3）免重解析重算：总分与 $\sum (W'_i/100)s_i$ 误差 `< 0.05`；单方缺失强制标「单方缺失（未核实）」；$V=\emptyset$ 不报错且进「特征不足/待复核」 |
-| **2. 四类难例回归** | ① 跨 CAD 面片分裂同件不跌出前五；② 双方无 PMI/材料按策略正常打分；③ 同体异形件被 D5+D6 拉开分差；④ 镜像件与对称歧义件不误叠加、准确入「待复核」 |
-| **3. 检索找回分母** | 以全部提交的预登记正例查询数为总分母，将解析失败、`PARSE_FAILED`、`truncated_by_k` 截断漏出与仅入「待复核」全部保留在分母中计为未命名前五，并分 4 类归因统计 |
+| **2. 四类难例回归** | ① 跨 CAD 面片分裂同件不跌出前五；② 双方无 PMI/材料按策略正常打分；③ 同体异形件被 D5+D6 拉开分差；④ 关闭最低分时，镜像件与对称歧义件不误叠加并准确入「待复核」。另测最低分启用、等于门槛、低于门槛及 D5 有效权重为零时的剪枝与门禁。 |
+| **3. 检索找回分母** | 总分母为全部提交的预登记正例查询数。以下未命中前五的正例均保留在分母并分五类归因：① 查询解析失败；② 正例入库 `PARSE_FAILED`；③ `truncated_by_k` 截断漏出；④ 仅进入「待复核」；⑤ `below_min_score`，即精排前上界低于最低分，或通过安全门禁后综合分低于最低分。 |
 | **4. 多企业隔离与管理员** | 企业 A/B/试用/管理员四角色矩阵测试：跨企列表/详情/GLB/对比/同 MD5 上传均 **0 泄漏**；试用号无权批量上传且仅见公共演示库 |
 | **5. 5 次并发预占、回滚与迟到拦截** | 在 PostgreSQL 上同一试用号发起 **10 路并发**（含有效件 + 损坏件 + 模拟超时回收后迟到完成件）：无第 6 路有效计算穿透，损坏件准确回滚，**已被超时回收的任务迟到完成时 `COMMITTED` CAS 失败并拦截结果返回 `QUOTA_EXPIRED`（0 次免费白嫖）**；补绑邀请码后恢复 |
 | **6. 防刷、五态、鉴权缓存与安全** | URL 传密直接拒绝且日志 0 明文；改密/禁用/锁定后 `auth_version` 递增令 Basic Auth 缓存 **0 ms 立即失效**；畸形文件子进程熔断不拖垮主服务；`PENDING` 与 `PARSE_FAILED` 检索命中为 **0**；同企重复 MD5 幂等跳过；Web 工作台固定显示工程边界提示 |
@@ -500,7 +491,10 @@ stateDiagram-v2
 | 待审模型审核角色粒度 | 平台「系统管理员」统一审核（预留「企业管理员」开关） | 客户业务方 |
 | 无邀请码注册防刷门槛 | IP 限流 + 本地生成图形验证码 + 后台可关闭自助注册开关 | 客户运维/安全方 |
 | 规则生效作用域 | 全局默认规则 + 支持按企业覆盖 | 客户业务方 |
-| 客户端对比返回数量与模式 | 默认混合同步返回 Top-5（等待 `25s–30s`，超时转 `202` 任务号轮询） | 客户技术对接人 |
-| 单文件上限 / 精排上限 $K$ / 单件 OCCT 超时 / 任务总超时 `compare_job_timeout` / 预占回收 `reaper_ttl` | `50 MB` / `K=50` / `60s` / `120s` / `211s`（强制 `> 排队上限 + compare_job_timeout + 30s`） | 双方技术联合冻结 |
+| 客户端对比返回数量与模式 | 默认混合同步返回 Top-5（默认等待 `25s`，可配至 `30s`，到期转 `202` 任务号轮询） | 客户技术对接人 |
+| 单文件上限 / 精排上限 $K$ / 单件 OCCT 超时 | `50 MB` / `K=50`（受全局及规则上限共同约束）/ 默认 `30s`，可配至 `60s` | 双方技术联合冻结 |
+| 排队上限 `queue_wait_timeout` / 任务总超时 `compare_job_timeout` / 预占回收 `reaper_ttl` | `60s` / `300s` / `391s`，满足 `391 > 60 + 300 + 30` | 双方技术联合冻结 |
 | 预登记正例集 / Top-5 找回率门槛 / 同步响应目标 | 20–30 组正例对（不足时第 3 项只统计不设硬门槛）/ 阶段 2 出口跑基线签认（占位 `>= 80%`）/ 同步对比 `P95 <= 30s` | 双方联合签认 |
 | 前端框架与唯一首期部署目标 | React（2026-11-28 确认）/ Linux Docker 或 Windows Server 服务化二选一 | 首期部署目标待阶段 1 冻结 |
+
+Step 4 在本机空载实测中跑满 `K=50`，从领取到发布用时 88.711 秒。39 件分段基准的子进程启动与导入合计 1.279 秒，独立复测为 1.191 秒；这部分已经包含在任务计算时限内。样本以约 600 面候选为主，保留 300 秒默认上限为更复杂的几何留出余量。排队和试用预占回收独立计时，回收值仍须严格大于排队上限、计算上限与 30 秒缓冲之和。以上为开发默认值，客户样本和目标环境实测后签认。[Step 4 审核归档](../CRDocs/archive/2026-12-04_STEP-SIM-006-Step4_全链路复测与提速裁决/INDEX.md)

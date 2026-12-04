@@ -121,6 +121,7 @@ function CandidateRows({ rows, active, selected, onSelect, onDetails }) {
 export function Results({ result, active, selected, onSelect, onDetails }) {
   const candidates = result?.candidates ?? [];
   const review = result?.needs_review_items ?? [];
+  const belowMinimum = result?.below_min_score_count > 0;
   const rowProps = { active, selected, onSelect, onDetails };
   return <section className="side-card" aria-labelledby="results-title">
     <div className="section-heading"><h2 id="results-title">检索结果</h2>{result && <span>{candidates.length} 个候选</span>}</div>
@@ -128,7 +129,8 @@ export function Results({ result, active, selected, onSelect, onDetails }) {
     {result?.termination === "truncated_by_k" &&
       <p className="inline-note">已达到精排上限，部分潜在候选未完成精排。</p>}
     {Number.isFinite(result?.trial_remaining) && <p className="body-muted">剩余试用 {result.trial_remaining} 次</p>}
-    {result && !candidates.length && <p className="body-muted">暂无通过门禁的候选。</p>}
+    {result && !candidates.length && <p className="body-muted">{belowMinimum ? "暂无可靠候选。" : "暂无通过门禁的候选。"}</p>}
+    {belowMinimum && <p className="body-muted">另有 {result.below_min_score_count} 件低于最低分未列出</p>}
     {candidates.length > 0 && <CandidateRows rows={candidates} {...rowProps} />}
     {review.length > 0 && <details className="review-list">
       <summary>待复核 <span>{review.length}</span></summary>

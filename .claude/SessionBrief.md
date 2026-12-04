@@ -5,7 +5,7 @@
 
 ## 当前已定口径
 - **讨论已全部收口**：`STEP-SIM-004`、`STEP-SIM-005` 与 `STEP-SIM-006` 均已 `ADOPTED` 归档，`PlanDocs/STATUS.md` 为 `IDLE`。
-- **最新已采纳优化口径（STEP-SIM-006，2026-12-03）**：不削弱安全门禁与 `exact_pruned` 无漏检底线，按 6 步依次走 CRDocs 推进：1) 真实 `d6_obb` 分段基准脚本 + 简并 $C_2$ 对称单测红线 → 2) P2-a 闭合体刚体不变量镜像条件跳过（`mirror_skip_reason` 不落库）→ 3) P1-a 活跃初值掩码 + `< 10000` 点批量查询 + 批量 SVD/Rodrigues/`atan2` → 4) 全链路复测裁决（不再重提 P2-b，需大提速另立等价并行话题）→ 5) P3-a 可选 `min_reliable_score`（默认 `None` 写库省略、`compare_jobs.below_min_score_count` 迁移、第 5 类找回归因与文档同步）→ 6) 统一超时参数与 P3-b 3k/30k 大库压测。详见 [精排性能与大库扩展方案说明](../Docs/STEP模型对比精排性能与大库扩展方案说明.md) 与 [详细优化计划](../Docs/STEP模型对比精排性能与大库扩展详细优化计划.md)。
+- **精排与大库优化已收口**　`STEP-SIM-006` 六步均经独立审核，已交付 D5 配准提速、可选可靠榜最低分、超时默认值统一和 3,000 / 30,000 件合成库压测。[Step 6 收口归档](../CRDocs/archive/2026-12-04_STEP-SIM-006-Step6_超时参数统一与大库压测/INDEX.md)
 - **正式开发基线（v1.1）**：[详细开发设计文档](../Docs/STEP模型相似度对比与检索系统详细开发设计文档.md) + [详细开发计划](../Docs/STEP模型相似度对比与检索系统详细开发计划.md) + [当前待推进](Plan.md)。
 - **已锁定的核心架构与代码逻辑（STEP-SIM-005）**：
   - 几何依赖：`cadquery-ocp-novtk`（8.0.1+，导入名 `OCP`）+ `numpy` + `scipy` + `libigl`（导入名 `igl`），移除 `pythonocc-core` 与 `trimesh`。
@@ -33,6 +33,6 @@
 - [决定记录](../PlanDocs/DECISIONS.md) · [STEP-SIM-006 归档](../PlanDocs/STEP-SIM-006/STATUS.md) · [STEP-SIM-005 归档](../PlanDocs/STEP-SIM-005/STATUS.md) · [STEP-SIM-004 归档](../PlanDocs/STEP-SIM-004/STATUS.md)
 
 ## 下一步
-1. 按 [Plan.md](Plan.md) 执行 `STEP-SIM-006` 六步精排性能与大库扩展优化（从 Step 1 基准脚本与简并 $C_2$ 对称单测红线起步，每步走 CRDocs 独立审查）。
+1. 按需另立应用层大库治理话题，跟踪 `SIM-006-P3B-FOLLOWUP`。优先治理粗排与待复核响应规模，再按复测结果评估数据库硬过滤。[有效延期项](../CRDocs/DEFERRED.md#step-sim-006-大库治理跟踪项)
 2. 客户样本和服务器清单到位后，执行阶段 1 样本盘点、正例集和目标环境契约签认。
 3. 阶段 1 冻结后进行阶段 4 目标环境联调，完成现场六大验收并跟踪 [有效延期项](../CRDocs/DEFERRED.md)。

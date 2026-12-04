@@ -78,6 +78,36 @@ def _seed_model(engine, user_id, enterprise_id, path="test/case.step"):
         ).returning(models.c.id)).scalar_one()
 
 
+def _assert_minimum_score_migration(case, engine):
+    _migration(engine, command.downgrade, "0004_registration_settings")
+    case.assertNotIn("below_min_score_count", {column["name"] for column in inspect(engine).get_columns("compare_jobs")})
+    user_id, enterprise_id, _ = _seed_user(engine)
+    model_id = _seed_model(engine, user_id, enterprise_id)
+    with engine.begin() as connection:
+        job_id = connection.execute(CompareJob.__table__.insert().values(
+            user_id=user_id, enterprise_id=enterprise_id, source="WEB", query_filename="part.step",
+            query_md5="a" * 32, rule_version_snapshot={}, status="DONE", termination="exact_pruned",
+        ).returning(CompareJob.id)).scalar_one()
+        connection.execute(CompareResult.__table__.insert().values(job_id=job_id, model_id=model_id, breakdown_json={}))
+
+    _migration(engine, command.upgrade, "head")
+    with engine.begin() as connection:
+        case.assertIsNone(connection.execute(select(CompareJob.below_min_score_count)).scalar_one())
+        connection.execute(update(CompareJob).where(CompareJob.id == job_id).values(below_min_score_count=0))
+        case.assertEqual(connection.execute(select(CompareJob.below_min_score_count)).scalar_one(), 0)
+    with case.assertRaises(IntegrityError), engine.begin() as connection:
+        connection.execute(update(CompareJob).where(CompareJob.id == job_id).values(below_min_score_count=-1))
+
+    _migration(engine, command.downgrade, "0004_registration_settings")
+    case.assertNotIn("below_min_score_count", {column["name"] for column in inspect(engine).get_columns("compare_jobs")})
+    with engine.connect() as connection:
+        case.assertEqual(connection.execute(select(CompareJob.id, CompareJob.termination)).one(), (job_id, "exact_pruned"))
+        case.assertEqual(connection.execute(select(CompareResult.job_id, CompareResult.model_id)).one(), (job_id, model_id))
+    _migration(engine, command.upgrade, "head")
+    with engine.connect() as connection:
+        case.assertIsNone(connection.execute(select(CompareJob.below_min_score_count)).scalar_one())
+
+
 def _assert_core_schema(case, engine):
     inspector = inspect(engine)
     case.assertEqual(
@@ -206,6 +236,16 @@ class SqliteMigrationTests(unittest.TestCase):
                 self.assertEqual(set(inspect(engine).get_table_names()), {"alembic_version"})
                 _migration(engine, command.upgrade, "head")
                 _assert_core_schema(self, engine)
+            finally:
+                engine.dispose()
+
+    def test_minimum_score_migration_preserves_existing_results(self):
+        """启用 SQLite 外键后升降级，已有任务与结果关系完整保留。"""
+        with TemporaryDirectory() as directory:
+            engine = build_engine(Settings(database_url=f"sqlite:///{Path(directory).as_posix()}/test.sqlite"))
+            try:
+                _migration(engine, command.upgrade, "head")
+                _assert_minimum_score_migration(self, engine)
             finally:
                 engine.dispose()
 
@@ -347,6 +387,10 @@ class PostgresTests(unittest.TestCase):
         self.assertEqual(set(inspect(engine).get_table_names()), {"alembic_version"})
         _migration(engine, command.upgrade, "head")
         _assert_core_schema(self, engine)
+
+    def test_minimum_score_migration_preserves_existing_results(self):
+        """在真实 PostgreSQL 验证历史空值、非负约束和原结果可回滚。"""
+        _assert_minimum_score_migration(self, self._engine)
 
     def test_compare_concurrent_claim(self):
         """实际持有首行锁，竞争线程领走其余任务且无重复，已超时任务不被领用。"""

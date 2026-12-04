@@ -37,7 +37,9 @@ def rule_record(row) -> dict:
         raise RuleUnavailable("RULE_INVALID") from None
     return {
         "rule_id": row.id, "version": row.version, "name": row.name, "scope": row.scope,
-        "enterprise_id": row.enterprise_id, "is_active": row.is_active, "rule": rule.model_dump(mode="json"),
+        "enterprise_id": row.enterprise_id, "is_active": row.is_active,
+        # 未启用的规则也会写入任务快照，省略空字段以兼容旧版规则校验。
+        "rule": rule.model_dump(mode="json", exclude_none=True),
     }
 
 
@@ -88,7 +90,7 @@ def _lock_activation(connection):
 
 
 def _insert_rule(connection, actor_id, name, enterprise_id, rule, *, active=False):
-    values = rule.model_dump(mode="json")
+    values = rule.model_dump(mode="json", exclude_none=True)
     weights, thresholds, max_k = (values.pop(key) for key in ("weights", "thresholds", "max_refine_k"))
     row = connection.execute(SimilarityRule.__table__.insert().values(
         scope="GLOBAL" if enterprise_id is None else "ENTERPRISE", enterprise_id=enterprise_id,

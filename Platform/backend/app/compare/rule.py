@@ -44,6 +44,7 @@ class ComparisonRule(BaseModel):
     both_missing: Literal["REDISTRIBUTE", "D3_TO_D7"] = "REDISTRIBUTE"
     one_side_missing: Literal["ZERO", "NEUTRAL", "REALLOCATE"] = "ZERO"
     neutral_score: float = Field(default=50, ge=0, le=100)
+    min_reliable_score: FiniteFloat | None = Field(default=None, ge=0, le=100)
     max_refine_k: PositiveInt = 50
     safety: AlignmentLimits = Field(default_factory=AlignmentLimits)
 

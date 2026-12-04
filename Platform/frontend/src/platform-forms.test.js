@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { platformRequest } from "./api.js";
-import { checkWeights, navigationFor, reviewPayload } from "./platform-forms.js";
+import { checkWeights, loadRuleDraft, navigationFor, reviewPayload, rulePayload } from "./platform-forms.js";
 
 test("七维权重仅在每项有效且合计 100% 时可以保存", () => {
   const weights = { D1: "10.1", D2: "14.9", D3: "20", D4: "0", D5: "50", D6: "5", D7: "0" };
@@ -12,6 +12,19 @@ test("七维权重仅在每项有效且合计 100% 时可以保存", () => {
   assert.equal(checkWeights({ ...weights, D4: "" }).valid, false);
   assert.equal(checkWeights({ ...weights, D4: -5, D6: 10 }).valid, false);
   assert.equal(checkWeights({ ...weights, D4: Infinity }).valid, false);
+});
+
+test("历史缺键与空值使用受控空字符串，保存空值、零分和小数门槛", () => {
+  const rule = { weights: { D2: "100" }, thresholds: { D2: "0.15" }, max_refine_k: "50", neutral_score: "50",
+    safety: { fit_rms_mm: 0.95 } };
+  for (const [stored, input, submitted] of [[{}, "", null], [{ min_reliable_score: null }, "", null],
+    [{ min_reliable_score: 0 }, "0", 0], [{ min_reliable_score: 72.5 }, "72.5", 72.5]]) {
+    const draft = loadRuleDraft({ ...rule, ...stored });
+    assert.equal(draft.min_reliable_score, input);
+    assert.deepEqual(rulePayload(draft), { weights: { D2: 100 }, thresholds: { D2: 0.15 }, max_refine_k: 50,
+      neutral_score: 50, safety: rule.safety, min_reliable_score: submitted });
+    assert.equal(rulePayload({ ...draft, min_reliable_score: "" }).min_reliable_score, null);
+  }
 });
 
 test("导航、企业台账、管理后台和邀请码入口实施四角色门禁", () => {

@@ -18,9 +18,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="STEP_PLATFORM_", hide_input_in_errors=True)
 
     database_url: SecretStr = SecretStr("postgresql+psycopg://localhost/step_platform")
+    # 保留 Step 4 实测的 K 与计算上限，为更复杂的候选预留时间。
     max_refine_k: PositiveInt = 50
     compare_job_timeout: PositiveInt = 300
     queue_wait_timeout: PositiveInt = 60
+    # 默认值比 60 秒排队、300 秒计算与 30 秒缓冲之和多 1 秒。
     reaper_ttl: PositiveInt = 391
     sync_wait_timeout: float = Field(default=25, ge=0, le=30)
     default_top_n: PositiveInt = 5

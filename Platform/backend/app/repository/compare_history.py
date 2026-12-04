@@ -39,6 +39,7 @@ def read_comparison(engine, actor, job_id: int, source: str) -> dict | None:
             body, progress=100, progress_text="对比完成",
             rule_version=job.rule_version_snapshot.get("version"),
             feature_version=job.rule_version_snapshot.get("feature_version"), termination=job.termination,
+            below_min_score_count=job.below_min_score_count,
             max_untested_upper=job.max_untested_upper, trial_remaining=remaining,
             candidates=candidates, best_match=candidates[0] if candidates else None,
             needs_review_items=[_serialize(row) for row in rows if row.needs_review],

@@ -28,6 +28,21 @@ export function reviewPayload(ids, action, { publicDemo = false, reason = "" } =
 
 export const dimensions = ["D1", "D2", "D3", "D4", "D5", "D6", "D7"];
 
+/** 载入版本 rule，旧规则缺少最低分时使用受控空字符串，其余配置原样保留。 */
+export function loadRuleDraft(rule) {
+  return { ...rule, min_reliable_score: String(rule.min_reliable_score ?? "") };
+}
+
+/** 将已通过表单校验的 draft 转为提交数据，空白最低分发送 null。 */
+export function rulePayload(draft) {
+  const numeric = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Number(value)]));
+  return {
+    ...draft, weights: numeric(draft.weights), thresholds: numeric(draft.thresholds),
+    max_refine_k: Number(draft.max_refine_k), neutral_score: Number(draft.neutral_score),
+    min_reliable_score: draft.min_reliable_score === "" ? null : Number(draft.min_reliable_score),
+  };
+}
+
 /** 读取七维权重的校验结果。允许小数及与后端一致的浮点精度误差。 */
 export function checkWeights(weights) {
   const values = dimensions.map((key) => {
